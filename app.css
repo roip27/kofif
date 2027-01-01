@@ -47,3 +47,4 @@ dialog{border:0;border-radius:28px;padding:20px;width:min(480px,calc(100vw - 24p
 .set{color:var(--dark);font-weight:500}
 .hline:disabled{opacity:1}
 .sums{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:16px}.sums>:nth-last-child(-n+2){border-top:1px solid #ffffff55;padding-top:5px}
+.ok{display:inline-block;background:var(--mint);color:#0d4f4a;border-radius:12px;padding:2px 12px;font-weight:600;font-size:15px}

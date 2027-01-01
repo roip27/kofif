@@ -39,7 +39,7 @@ const destName = (to, billId) => (to === 'bills' ? billLabel(billId) : to === 'e
 const destColor = (to) => (to === 'bills' ? '#569be8' : to === 'ev' ? '#b9a2f5' : to === 'fix' ? '#3fb496' : to === 'fund' ? '#f5b83d' : C.isShared(to) ? '#7db8ff' : look(to.slice(7))[1]);
 const week = (start = C.weekOf(today())) => C.weekView(D.fam, D.txs, D.weeks, start, today());
 const bal = () => C.balances(D.fam, D.txs, D.weeks);
-const go = (s) => { if (U.rec) { U.rec.dead = true; U.rec.abort?.(); U.rec = null; } if (s !== U.screen) { U.miss = ''; U.sect = null; } U.screen = s; U.undo = null; U.more = U.edit = false; render(); scrollTo(0, 0); };
+const go = (s) => { if (U.rec) { U.rec.dead = true; U.rec.abort?.(); U.rec = null; } if (s !== U.screen) { U.miss = ''; U.sect = null; } U.screen = s; U.undo = U.for = U.last = U.sect = null; U.more = U.edit = false; render(); scrollTo(0, 0); };
 
 // ---- מסכים ----
 const V = {};
@@ -197,8 +197,10 @@ V.split = () => {
 
 // ---- דיווח מהיר ----
 function draft() {
-  const q = P.understand(U.text, D.fam, D.me || D.fam.people[0]?.id);
-  if (U.dest) { q.to = U.dest; q.sure = true; q.billId = U.dest === 'bills' ? U.bill ?? q.billId ?? null : null; }
+  const at = U.for && U.for !== 'home' ? U.for : null, named = P.payer(U.text, D.fam), q = P.understand(U.text, D.fam, at || D.me || D.fam.people[0]?.id);
+  if (at && !named) { q.to = 'person:' + at; q.billId = null; q.sure = true; } // נכנסו דרך האדם: הכול אצלו
+  if (U.for === 'home' && !U.dest && !C.isShared(q.to)) { q.ask = 'home'; q.sure = false; }
+  if (U.dest) { q.to = U.dest; q.sure = true; q.ask = null; q.billId = U.dest === 'bills' ? U.bill ?? q.billId ?? null : null; }
   if (!parent() && C.isPerson(q.to)) q.to = 'person:' + D.me; q.date = U.date || today(); return q;
 }
 const choices = () => [...(D.me ? [['person:' + D.me, 'אישי שלי']] : []), ...D.fam.shared.map((s) => ['shared:' + s.id, s.name]), ...(parent() ? [...D.fam.people.filter((p) => p.id !== D.me).map((p) => ['person:' + p.id, p.name]), ['bills', 'חשבונות'], ['ev', 'אירועים'], ['fix', 'תיקונים']] : [])];
@@ -216,18 +218,19 @@ function picker(to, sect, act, pre) {
   const subs = now === 'home' ? (p ? C.homeRows(D.fam.shared) : D.fam.shared.filter((x) => x.id !== 'fun' || x.amount)).map((x) => ['shared:' + x.id, x.name]) : now === 'other' ? [['bills', 'חשבון קבוע'], ['ev', 'אירוע או מתנה'], ['fix', 'תיקון בבית']] : [];
   return `<div class="whos" role="group" aria-label="מאיזה תקציב זה יורד">${people.map((x) => tile('person:' + x.id, face(x.id, 40), esc(x.name))).join('')}${tile('home', face('home', 40), 'הבית')}${p ? tile('other', disc(I.jar, '#ece5ff', 40), 'אחר') : ''}</div>${subs.length ? `<div class="chips">${subs.map(([id, n]) => `<button class="chip" data-a="${act}" data-v="${v(id)}" aria-pressed="${!sect && to === id}">${esc(n)}</button>`).join('')}</div>` : ''}`;
 }
+const sect = (q) => U.sect || q.ask || null;
 const result = () => {
-  if (U.undo) { const t = D.txs.find((x) => x.id === U.undo); if (t) return `<div class="card stack"><div class="row"><div class="grow"><p class="mut">נרשם</p><h2 style="font-size:22px">${esc(txName(t))}</h2><p>ירד ${destLine(t.to, t.billId)}</p></div><span class="big" style="font-size:36px">${nis(t.amount)}</span></div><p class="mut">${roomText(t.to, t.amount, true)}</p><div class="row"><button class="btn grow" data-a="go" data-v="week">לשבוע שלנו</button><button class="btn soft" data-a="undo">ביטול</button></div></div>`; }
+  if (U.undo) { const t = D.txs.find((x) => x.id === U.undo); if (t) return `<div class="card stack"><div class="row"><div class="grow"><p class="ok">נשמר</p><h2 style="font-size:22px">${esc(txName(t))}</h2></div><span class="big" style="font-size:36px">${nis(t.amount)}</span></div><div><p><b>ירד ${destLine(t.to, t.billId)}</b></p><p class="mut">${roomText(t.to, t.amount, true)}</p></div>${U.last ? `<div><p class="mut" style="margin-bottom:6px">${U.sect === 'home' ? 'על מה בבית?' : U.sect ? 'מאיפה?' : 'לא נכון? לוחצים על מי שצריך'}</p>${picker(t.to, U.sect, 'move', '')}</div>` : ''}<div class="row"><button class="btn soft grow" data-a="edit" data-v="${esc(t.id)}">תיקון סכום או שם</button><button class="btn soft" data-a="undo">ביטול</button></div></div>`; }
   if (!U.text.trim()) return '';
-  const q = draft();
+  const q = draft(), S_ = sect(q);
   return `<div class="card stack"><div class="row"><div class="grow"><p class="mut">${q.amount ? (q.sure ? 'ההוצאה' : 'לא בטוח של מי זה') : 'כמה זה עלה?'}</p><h2 style="font-size:22px">${esc(q.cat)}</h2></div><span class="big" style="font-size:36px">${q.amount ? nis(q.amount) : ''}</span></div>
-<div><p class="mut" style="margin-bottom:6px">מאיזה תקציב זה יורד?</p>${picker(q.to, U.sect, 'dest', '')}</div>
-${q.to === 'bills' && !U.sect ? `<label><span>איזה חשבון?</span><select id="qbill" data-a2="bill"><option value="">חשבון אחר</option>${D.fam.bills.map((b) => `<option value="${esc(b.id)}" ${q.billId === b.id ? 'selected' : ''}>${esc(C.billName(D.fam, b))}</option>`).join('')}</select></label>` : ''}
+<div><p class="mut" style="margin-bottom:6px">מאיזה תקציב זה יורד?</p>${picker(q.to, S_, 'dest', '')}</div>
+${q.to === 'bills' && !S_ ? `<label><span>איזה חשבון?</span><select id="qbill" data-a2="bill"><option value="">חשבון אחר</option>${D.fam.bills.map((b) => `<option value="${esc(b.id)}" ${q.billId === b.id ? 'selected' : ''}>${esc(C.billName(D.fam, b))}</option>`).join('')}</select></label>` : ''}
 <div class="row" ${U.more ? '' : 'hidden'}><label class="grow"><span>מתי</span><input type="date" id="qdate" value="${q.date}" max="${today()}" data-a2="date"></label><label class="row chip" style="margin-top:22px"><input type="checkbox" id="qsecret" data-a2="secret" ${U.secret ? "checked" : ""} style="width:20px;min-height:20px"> הפתעה</label></div>
-${U.sect ? `<p><b>${U.sect === 'home' ? 'על מה בבית?' : 'מאיפה?'}</b> בוחרים למעלה</p>` : `<p><b>יורד ${destLine(q.to, q.billId)}</b></p>`}<p class="mut">${q.amount ? (U.sect ? '' : roomText(q.to, q.amount)) : q.hours ? 'מוסיפים סכום, למשל: עוזרת 180' : 'מוסיפים סכום למשפט, למשל: קפה 16'}</p><button class="btn" data-a="save" ${q.amount && !U.sect ? '' : 'disabled'}>שמירה</button>${U.more ? '' : '<button class="link" style="text-align:center" data-a="destmore" data-v="">תאריך אחר או הפתעה</button>'}</div>`;
+${S_ ? `<p><b>${S_ === 'home' ? 'על מה בבית?' : 'מאיפה?'}</b> בוחרים למעלה</p>` : `<p><b>יורד ${destLine(q.to, q.billId)}</b></p>`}<p class="mut">${q.amount ? (S_ ? '' : roomText(q.to, q.amount)) : q.hours ? 'מוסיפים סכום, למשל: עוזרת 180' : 'מוסיפים סכום למשפט, למשל: קפה 16'}</p><button class="btn" data-a="save" ${q.amount && !S_ ? '' : 'disabled'}>שמירה</button>${U.more ? '' : '<button class="link" style="text-align:center" data-a="destmore" data-v="">תאריך אחר או הפתעה</button>'}</div>`;
 };
-V.quick = () => `<div class="stack narrow">${head('מה קנינו?')}<button class="mic ${U.rec ? 'on' : ''}" data-a="mic" aria-label="${U.rec ? 'עצירת ההקלטה' : 'הקלטת הוצאה'}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#fff"/><path d="M5 11.5 a7 7 0 0 0 14 0 M12 18.5 V21.5 M8.5 21.5 H15.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>${U.rec ? `<div class="card live" id="live" role="status">${live()}</div><p class="mut" style="text-align:center">סיימת? לוחצים על הכפתור האדום</p></div>` : `${U.miss ? `<p class="card" role="alert" style="background:var(--pink)">${U.miss}</p>` : ''}
-<div class="onbg">${U.voice && U.text ? '<label for="qtext"><span>זה מה ששמעתי. אפשר לתקן, או להקליט שוב</span></label>' : ''}<input id="qtext" aria-label="תיאור ההוצאה" value="${esc(U.text)}" placeholder="או כותבים: קפה 16" maxlength="100" autocomplete="off" enterkeyhint="done"></div><div id="result">${result()}</div>
+V.quick = () => `<div class="stack narrow">${head(U.for === 'home' ? 'הוצאה של הבית' : U.for ? `הוצאה של ${esc(member(U.for).name)}` : 'מה קנינו?', U.for === 'home' ? 'אומרים על מה וכמה, למשל: סופר 200' : U.for ? `הכול יירשם אצל ${esc(member(U.for).name)}` : parent() && D.me && D.fam.people.length > 1 ? `מותרות נרשמות אצל ${esc(member(D.me)?.name || '')}. למישהו אחר מוסיפים שם: ״${esc((D.fam.people.find((x) => x.id !== D.me) || {}).name || '')}, קפה 16״` : '')}<button class="mic ${U.rec ? 'on' : ''}" data-a="mic" aria-label="${U.rec ? 'עצירת ההקלטה' : 'הקלטת הוצאה'}"><svg aria-hidden="true" width="52" height="52" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="#fff"/><path d="M5 11.5 a7 7 0 0 0 14 0 M12 18.5 V21.5 M8.5 21.5 H15.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>${U.rec ? `<div class="card live" id="live" role="status">${live()}</div><p class="mut" style="text-align:center">סיימת? לוחצים על הכפתור האדום</p></div>` : `${U.miss ? `<p class="card" role="alert" style="background:var(--pink)">${U.miss}</p>` : ''}${U.undo && U.heard ? `<p class="mut" style="text-align:center">שמעתי: ״${esc(U.heard)}״</p>` : ''}
+<div class="onbg">${U.voice && U.text ? '<label for="qtext"><span>זה מה ששמעתי. משלימים או מתקנים כאן</span></label>' : ''}<input id="qtext" aria-label="תיאור ההוצאה" value="${esc(U.text)}" placeholder="או כותבים: קפה 16" maxlength="100" autocomplete="off" enterkeyhint="done"></div><div id="result">${result()}</div>
 <button class="link" style="text-align:center" data-a="go" data-v="inbox">יש הודעת חיוב? מדביקים כאן</button></div>`}`;
 
 const inboxCard = (x, i) => {
@@ -265,7 +268,7 @@ V.person = () => {
   const list = w.txs.filter((t) => C.groupOf(t.to) === r.id).sort((a, b) => (a.date < b.date ? 1 : -1)), home = r.id === 'home';
   return `<div class="stack narrow"><div class="card row" style="background:${look(r.id)[1]};padding:18px"><div style="background:#fff;border-radius:46px;padding:8px">${face(r.id, 64, faceMood(r, w))}</div><div class="grow"><h1 style="font-size:17px;font-weight:500">${r.id === D.me ? 'החלק שלי השבוע' : 'השבוע של ' + esc(r.name)}</h1><div class="big" style="font-size:42px">${r.left < 0 ? '−' : ''}${nis(Math.abs(r.left))}</div><p>${r.left < 0 ? 'חריגה' : 'נשארו'}, מתוך ${nis(r.budget)}</p></div></div>
 ${r.carry ? `<div class="card">ירדו ${nis(r.carry)} בגלל החריגה בשבוע שעבר</div>` : ''}${home ? `<h2 class="head">על מה מוציאים בבית</h2>${homeList(w.lines)}` : `<div class="card row"><div class="grow"><b>${nis(member(r.id).amount)} בכל שבוע</b><p class="mut">${member(r.id).kind === 'parent' ? 'התקציב האישי, כולל מותרות' : 'דמי כיס'}</p></div>${parent() ? `<button class="btn sm soft" data-a="pbudget" data-v="${esc(r.id)}">${member(r.id).amount ? 'שינוי' : 'קביעת תקציב'}</button>` : ''}</div>`}${!home && r.left > 0 && w.daysLeft ? `<div class="card">אפשר להוציא ${nis(Math.floor(r.left / w.daysLeft))} ביום עד סוף השבוע</div>` : ''}
-<div class="card"><h2>${home ? 'ההוצאות של הבית' : 'ההוצאות'}</h2>${list.length ? list.map(txItem).join('') : '<p class="mut">עוד אין הוצאות השבוע</p>'}</div><button class="btn" data-a="go" data-v="quick">הוצאה חדשה</button></div>`;
+<div class="card"><h2>${home ? 'ההוצאות של הבית' : 'ההוצאות'}</h2>${list.length ? list.map(txItem).join('') : '<p class="mut">עוד אין הוצאות השבוע</p>'}</div>${parent() || home || r.id === D.me ? `<button class="btn" data-a="addfor" data-v="${esc(r.id)}">${home ? 'הוצאה חדשה לבית' : `הוצאה חדשה של ${esc(r.name)}`}</button>` : ''}</div>`;
 };
 V.history = () => {
   const min = D.fam.base?.date || D.fam.start, mo = U.month || today().slice(0, 7), all = D.txs.filter((t) => t.kind !== 'dep' && t.date.startsWith(mo)), by = {};
@@ -323,9 +326,9 @@ function commit(q, more) {
 }
 function remove(t) { if (t.nextDue && parent()) { const b = D.fam.bills.find((x) => x.id === t.billId); if (b?.due === t.nextDue) S.patchFam({ bills: D.fam.bills.map((x) => (x === b ? { ...x, due: t.prevDue } : x)) }); } S.delTx(t.id); }
 function saveDraft(src, secret) {
-  const q = draft(); if (!q.amount || U.sect) return; const more = { src, ...(secret ? { secret: true } : {}) }, { t } = make(q, more), dup = C.findDuplicate(t, D.txs);
+  const q = draft(); if (!q.amount || sect(q)) return; const more = { src, ...(secret ? { secret: true } : {}) }, { t } = make(q, more), dup = C.findDuplicate(t, D.txs);
   if (dup) { U.inbox = [{ ...q, shop: q.cat, dup: dup.id, src, more }, ...U.inbox]; U.text = ''; U.sect = U.dest = U.bill = U.date = null; return go('inbox'); }
-  if (U.dest) learn(q, q.to, q.cat, q.billId); const saved = commit(q, more); U.undo = saved.id; U.secret = U.more = false; U.text = ''; U.sect = U.dest = U.bill = U.date = null; render();
+  if (U.dest) learn(q, q.to, q.cat, q.billId); const saved = commit(q, more); U.undo = saved.id; U.last = more.secret ? null : { q, more }; U.secret = U.more = false; U.text = ''; U.sect = U.dest = U.bill = U.date = null; render();
 }
 function readSms(raw) {
   let n = 0; for (const m of P.splitMessages(raw)) { const x = P.parseSms(m, today()); if (!x || U.inbox.some((y) => y.sig === x.sig)) continue; const q = P.understand(m, D.fam, D.me || D.fam.people[0]?.id, x.shop); const t = { id: '-', kind: 'out', ...x, to: q.to, src: 'sms', by: myUid() }, dup = x.refund ? null : C.findDuplicate(t, D.txs); U.inbox.push({ ...x, to: q.to, cat: q.cat, key: q.key, billId: q.billId, sure: q.sure, src: 'sms', dup: dup?.id || null }); n++; }
@@ -372,13 +375,13 @@ const live = () => { const { st, text } = U.live; return `<div class="wave ${st}
 function mic() {
   if (U.rec) { U.rec.stop(); return; }
   const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) { toast('כאן מקליטים עם המיקרופון שבמקלדת'); return $('#qtext').focus(); }
-  const r = new R(); r.lang = 'he-IL'; r.interimResults = true; r.maxAlternatives = 1; U.rec = r; U.undo = null; U.miss = ''; U.text = ''; U.voice = false; U.sect = U.dest = U.bill = U.date = null; U.live = { st: 'wait', text: '' }; render();
+  const r = new R(); r.lang = 'he-IL'; r.interimResults = true; r.maxAlternatives = 1; U.rec = r; U.undo = null; U.miss = ''; U.text = ''; U.voice = false; U.heard = ''; U.last = null; U.sect = U.dest = U.bill = U.date = null; U.live = { st: 'wait', text: '' }; render();
   const show = (o) => { if (U.rec !== r) return; Object.assign(U.live, o); const x = $('#live'); if (x) x.innerHTML = live(); };
   r.onaudiostart = () => { show({ st: 'on' }); navigator.vibrate?.(30); }; r.onspeechstart = () => show({ st: 'hear' }); r.onspeechend = () => show({ st: 'end' });
   r.onresult = (e) => show({ st: U.live.st === 'end' ? 'end' : 'hear', text: joined(e.results) });
   r.onerror = (e) => { if (!r.dead && e.error !== 'aborted') U.miss = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'המיקרופון חסום. צריך לאשר גישה למיקרופון בהגדרות הדפדפן.' : e.error === 'no-speech' ? 'לא שמעתי כלום. לוחצים על המיקרופון ומנסים שוב.' : e.error === 'network' ? 'אין חיבור לזיהוי הדיבור. אפשר לכתוב במקום.' : 'ההקלטה לא הצליחה. אפשר לנסות שוב או לכתוב.'; };
-  // אף פעם לא שומרים לבד מהקלטה: קודם רואים מה נשמע ומאיזה תקציב זה יורד
-  r.onend = () => { if (r.dead || U.rec !== r) return; U.rec = null; U.text = U.live.text; U.voice = !!U.text; if (!U.text && !U.miss) U.miss = 'לא שמעתי כלום. לוחצים על המיקרופון ומנסים שוב.'; render(); };
+  // שומרים לבד כשיש סכום. שואלים רק כשחסר סכום, או כשלא ברור איזה חשבון או על מה בבית
+  r.onend = () => { if (r.dead || U.rec !== r) return; U.rec = null; U.text = U.live.text; U.voice = !!U.text; U.heard = U.text; if (!U.text && !U.miss) U.miss = 'לא שמעתי כלום. לוחצים על המיקרופון ומנסים שוב.'; if (U.text) { const q = draft(); if (q.amount && !sect(q) && (q.sure || q.to !== 'bills')) return saveDraft('voice'); } render(); };
   try { r.start(); } catch { U.rec = null; U.miss = 'ההקלטה לא הצליחה. אפשר לנסות שוב או לכתוב.'; render(); }
 }
 
@@ -396,6 +399,10 @@ const A = {
   }, rm: (v) => { const [k, i] = v.split('.'), x = D.fam[k][i], f = () => S.patchFam({ [k]: D.fam[k].filter((y) => y.id !== x.id) }); if (x.amount) ask(`למחוק את ${esc(k === 'incomes' ? incName(x) : x.name)}?`, 'זה ישפיע על החישוב מעכשיו.', 'מחיקה', f, true); else f(); },
   step: (v) => { const [k, i, n] = v.split('.'), x = D.fam[k][i]; setPath(`${k}.${i}.amount`, Math.max(0, x.amount + Number(n))); }, line: (id) => openLine(id), pbudget: (id) => { const x = member(id), m = C.monthly(D.fam), top = m.rest + x.amount; dialog(`<h2>כמה בשבוע ל${esc(x.name)}?</h2><label><span>${x.kind === 'parent' ? 'הכול במקום אחד: קפה, בילויים, ביגוד ושאר המותרות' : 'דמי כיס לשבוע'}</span><input name="amount" inputmode="decimal" autocomplete="off" value="${x.amount || ''}" placeholder="0"></label><p class="mut">${top >= 0 ? `אפשר לתת עד ${nis(top)} בשבוע` : 'כל התקציב השבועי כבר מחולק'}</p><div class="row"><button class="btn grow" value="save">שמירה</button><button class="btn soft" value="no">ביטול</button></div>`, (f) => { S.patchFam({ people: D.fam.people.map((y) => (y.id === id ? { ...y, amount: toNum(f.get('amount')) } : y)) }); }); }, rmshared: (id) => { if (D.txs.some((t) => t.to === 'shared:' + id)) return toast('יש בקטגוריה הוצאות רשומות, אז היא נשארת'); S.patchFam({ shared: D.fam.shared.filter((x) => x.id !== id) }); }, where: () => where(),
   destmore: () => { U.more = true; $('#result').innerHTML = result(); }, idestmore: (i) => { U.inbox[i].more_ = true; render(); },
+  move: (v) => { // תיקון אחרי שמירה: אותה הוצאה, מתקציב אחר
+    const t = D.txs.find((x) => x.id === U.undo); if (!t || !U.last) return; if (v === 'home' || v === 'other') { U.sect = sectOf(t.to) === v ? null : v; return render(); }
+    U.sect = null; if (v === t.to) return render(); const q = { ...U.last.q, to: v, billId: null, amount: t.amount, date: t.date, label: t.text }; remove(t); learn(q, v, q.cat, null); U.undo = commit(q, U.last.more).id; render(); },
+  addfor: (v) => { go('quick'); U.for = v; render(); },
   dest: (v) => { if (v === 'home' || v === 'other') U.sect = sectOf(draft().to) === v ? null : v; else { U.dest = v; U.sect = U.bill = null; } $('#result').innerHTML = result(); }, save: () => saveDraft(U.voice ? 'voice' : 'text', U.secret), undo: () => { const t = D.txs.find((x) => x.id === U.undo); U.undo = null; if (t) remove(t); render(); },
   readsms: () => { const v = $('#sms').value; if (!v.trim()) return; const n = readSms(v); render(); if (!n) toast('לא מצאתי חיוב חדש בהודעה'); }, paste: async () => { try { $('#sms').value = await navigator.clipboard.readText(); A.readsms(); } catch { toast('מדביקים ידנית בתיבה'); } },
   idest: (v) => { const [i, to] = v.split('|'), x = U.inbox[i]; if (to === 'home' || to === 'other') { x.sect = sectOf(x.to) === to ? null : to; return render(); } x.sect = null; x.to = to; x.billId = null; x.taught = true; x.sure = true; x.more_ = false; render(); }, iskip: (i) => { U.inbox.splice(i, 1); render(); }, iok: (i) => { const x = U.inbox[i]; U.inbox.splice(i, 1); if (x.taught && !x.bare) learn(x, x.to, x.cat, x.billId); commit({ ...x, label: x.shop }, x.more || { src: 'sms', sig: x.sig }); toast('נרשם'); render(); },
@@ -412,7 +419,7 @@ const A = {
 };
 let installEvent = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (document.activeElement?.dataset?.c) document.activeElement.blur(); A[b.dataset.a](b.dataset.v, b); });
-document.addEventListener('input', (e) => { const t = e.target; dirty = t.id; if (t.id === 'qtext') { U.text = t.value; U.miss = ''; if (!U.text) U.voice = false; U.undo = null; U.sect = U.dest = U.bill = null; $('#result').innerHTML = result(); } else if (t.dataset.k) { const r = t.dataset.k.split('.'); let o = U; for (const k of r.slice(0, -1)) o = o[k]; o[r.at(-1)] = t.value; } });
+document.addEventListener('input', (e) => { const t = e.target; dirty = t.id; if (t.id === 'qtext') { U.text = t.value; U.miss = ''; U.heard = ''; if (!U.text) U.voice = false; U.undo = null; U.sect = U.dest = U.bill = null; $('#result').innerHTML = result(); } else if (t.dataset.k) { const r = t.dataset.k.split('.'); let o = U; for (const k of r.slice(0, -1)) o = o[k]; o[r.at(-1)] = t.value; } });
 document.addEventListener('change', (e) => { const t = e.target; dirty = null; if (t.dataset.c && D.fam) { let v = t.value.trim(); if ('n' in t.dataset) v = toNum(v); else if (!v && t.tagName !== 'SELECT') return render(); if (t.dataset.c === 'newcar') S.patchFam({ cars: [{ id: C.uid(), name: v }] }); else setPath(t.dataset.c, v); } else if (t.dataset.a2) { U[t.dataset.a2] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.a2 === 'bill') U.dest = 'bills'; $('#result').innerHTML = result(); } });
 document.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if (e.target.id === 'qtext') { e.preventDefault(); saveDraft(U.voice ? 'voice' : 'text', U.secret); } else if (e.target.dataset?.c) e.target.blur(); });
 

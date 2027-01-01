@@ -60,8 +60,15 @@ try:
     a('go','quick');a('mic');snap('07a-wait');assert 'פותח את המיקרופון' in g.inner_text('#live');g.evaluate("R.onaudiostart()");assert 'מאזין' in g.inner_text('#live');snap('07b-on')
     res=lambda *t:g.evaluate("t=>R.onresult({results:t.map(x=>[{transcript:x}])})",list(t))
     g.evaluate("R.onspeechstart()");res('אמא','אמא קנתה');assert g.inner_text('.heard')=='אמא קנתה';res('אמא','אמא קנתה','אמא קנתה קפה ב-16 שקל');snap('07c-hear');n=g.evaluate("JSON.parse(localStorage['kofif.v1']).txs.length");g.evaluate("document.querySelector('[data-a=mic]').click()");tick();snap('07d-heard')
-    assert g.input_value('#qtext')=='אמא קנתה קפה ב-16 שקל' and 'יורד מהתקציב של אמא' in g.inner_text('#result') and g.evaluate("JSON.parse(localStorage['kofif.v1']).txs.length")==n
-    a('dest','home');assert g.locator('[data-a=save]').is_disabled();snap('07e-home');a('dest','shared:health');assert 'בריאות' in g.inner_text('#result') and g.locator('[data-a=save]').is_enabled();a('dest','other');a('dest','ev');assert 'אירועים' in g.inner_text('#result')
+    N=lambda:g.evaluate("Object.values(JSON.parse(localStorage['kofif.v1']).txs).filter(t=>t.kind=='out').map(t=>t.to+' '+t.amount)");mo=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people.map(p=>p.id)")
+    Z=lambda:g.inner_text('#result')
+    assert N()==[f'person:{mo[1]} 16'] and 'נשמר' in Z() and 'ירד מהתקציב של אמא' in Z() and 'אמא קנתה קפה ב-16 שקל' in g.inner_text('main'),(N(),Z())
+    a('move','person:'+mo[0]);assert N()==[f'person:{mo[0]} 16'] and 'מהתקציב של אבא' in Z();a('move','home');snap('07e-home');a('move','shared:health');assert N()==['shared:health 16'] and 'בריאות' in Z();a('undo');assert N()==[]
+    def rec(x): a('mic');g.evaluate("t=>{R.onaudiostart();R.onresult({results:[[{transcript:t}]]});R.onend()}",x);tick()
+    g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.learn={};localStorage[k]=JSON.stringify(d)}");g.reload();tick();g.evaluate("()=>{window.SpeechRecognition=class{start(){window.R=this}stop(){this.onend()}abort(){}}}")
+    a('go','week');a('person',mo[1]);a('addfor');assert 'הוצאה של אמא' in g.inner_text('main');rec('קפה 12');assert N()==[f'person:{mo[1]} 12'];snap('07g-for');a('undo')
+    a('go','week');a('person','home');a('addfor');rec('קפה 12');assert N()==[] and g.locator('[data-a=save]').is_disabled();a('dest','shared:super');a('save');assert N()==['shared:super 12'];a('undo')
+    a('go','quick');snap('07h-plus');rec('קפה');assert N()==[] and 'כמה זה עלה' in Z();rec('שרוכים 14');assert N()==[f'person:{mo[0]} 14'];a('undo');g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.learn={};localStorage[k]=JSON.stringify(d)}");g.reload();tick();g.evaluate("()=>{window.SpeechRecognition=class{start(){window.R=this}stop(){this.onend()}abort(){}}}");a('go','quick')
     a('mic');g.evaluate("R.onerror({error:'no-speech'});R.onend()");tick();assert 'לא שמעתי כלום' in g.inner_text('main');snap('07f-miss');a('mic');a('go','week');a('go','quick');assert g.locator('#live').count()==0
     def say(t): a('go','quick');g.fill('#qtext',t);tick()
     say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
