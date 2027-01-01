@@ -1,6 +1,6 @@
 name: notifications
 on:
-  schedule: [{ cron: '7,37 5-19 * * *' }]
+  schedule: [{ cron: '13,43 5-19 * * *' }]
   workflow_dispatch: {}
 permissions: { contents: read, id-token: write, actions: write }
 concurrency: { group: push }
