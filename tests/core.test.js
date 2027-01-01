@@ -127,6 +127,8 @@ test('עץ הבננות: עד איזה יום מספיק', async () => {
 });
 test('בננות: כל אחת תקציב של יום', async () => { const { days } = await import('../js/apes.js'), sum = (l) => l.reduce((a, x) => a + x, 0);
   assert.deepEqual(days(350, 700), [1, 1, 1, 0.5, 0, 0, 0]); assert.equal(sum(days(700, 700)), 7); assert.equal(sum(days(-50, 700)), 0); assert.equal(days(-50, 700).length, 7); assert.deepEqual(days(200, 200, 2), [1, 1]); assert.deepEqual(days(0, 0), []); assert.deepEqual(days(698, 700), [1, 1, 1, 1, 1, 1, 1]); });
+test('חריגה: בננה על הפנים, ורק בחריגה', async () => { const { ape, den, mark, splat } = await import('../js/apes.js');
+  for (const f of [(l) => ape(0, '#ff9b85', l, 100, l < 0 ? 'over' : 'ok'), (l) => den('#7db8ff', l, 100, 'ok'), (l) => mark(l < 0)]) { assert.ok(f(-1).includes(splat)); assert.ok(!f(0).includes(splat)); } });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
