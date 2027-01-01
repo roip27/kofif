@@ -67,7 +67,7 @@ export function weekView(f, txs, weeks, start, today) {
     const spent = r2(sum(mine.filter((t) => groupOf(t.to) === id), (t) => t.amount));
     return { id, name, budget, spent, left: r2(budget - spent), carry: carry[id] || 0 };
   };
-  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount), sum(Object.values(kept), (x) => x)), ...f.people.map((p) => row(p.id, p.name, p.amount))];
+  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount), sum(Object.values(kept), (x) => x)), ...f.people.map((p) => ({ ...row(p.id, p.name, p.amount), give: p.give || 0 }))];
   const lines = f.shared.map((s) => ({ ...s, kept: kept[s.id] || 0, budget: r2(Math.round(s.amount * k) + (kept[s.id] || 0)), spent: r2(sum(mine.filter((t) => t.to === 'shared:' + s.id), (t) => t.amount)) }));
   const daysLeft = today < start ? 7 : today > end ? 0 : 7 - daysBetween(start, today);
   const span = Math.round(7 * k);
@@ -87,7 +87,9 @@ export function closing(view, cover) {
   if (cover === 'next') for (const x of view.rows) if (x.left < 0) carry[x.id] = -x.left;
   // מה שנשאר לבית הולך ליעדי המשפחה, ומה שנשאר לאדם הולך ליעדים שלו. חריגה יורדת מאותה קופה
   const to = (x) => (x.left < 0 ? (cover === 'next' ? 0 : x.left) : x.id === 'home' ? x.left - sum(Object.values(roll), (n) => n) : x.left);
-  const own = Object.fromEntries(view.rows.filter((x) => x.id !== 'home').map((x) => [x.id, r2(to(x))])), net = r2(to(view.rows.find((x) => x.id === 'home')));
+  // give: איזה אחוז ממה שאדם חסך הולך ליעדי המשפחה. חריגה נשארת כולה אצלו
+  const people = view.rows.filter((x) => x.id !== 'home').map((x) => { const n = to(x), g = n > 0 ? r2((n * (x.give || 0)) / 100) : 0; return [x.id, r2(n - g), g]; });
+  const own = Object.fromEntries(people.map(([id, n]) => [id, n])), net = r2(to(view.rows.find((x) => x.id === 'home')) + sum(people, (x) => x[2]));
   return { under, over, net, own, carry, roll, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
 }
 
