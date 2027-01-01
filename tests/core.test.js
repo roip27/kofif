@@ -125,6 +125,8 @@ test('עץ הבננות: עד איזה יום מספיק', async () => {
   assert.deepEqual(go(700, 700, '2027-01-03'), ['good', 'מספיק עד סוף השבוע', 'FFFFFFF']); assert.deepEqual(go(300, 700, '2027-01-06'), ['fast', 'מספיק עד יום שישי', '...FFF.']); assert.deepEqual(go(600, 700, '2027-01-06'), ['good', 'מספיק, ונחסכו יומיים', '.SSFFFF']); assert.deepEqual(go(-20, 700, '2027-01-06'), ['over', 'נגמר, ויש חריגה', '.......']); assert.deepEqual(go(50, 700, '2027-01-06'), ['fast', 'מספיק עד יום רביעי, היום', '...h...']); assert.deepEqual(go(0, 0, '2027-01-06')[0], 'none');
   assert.deepEqual(go(200, 200, '2027-01-08', '2027-01-08'), ['good', 'מספיק עד סוף השבוע', '-----FF']);
 });
+test('בננות: כל אחת תקציב של יום', async () => { const { days } = await import('../js/apes.js'), sum = (l) => l.reduce((a, x) => a + x, 0);
+  assert.deepEqual(days(350, 700), [1, 1, 1, 0.5, 0, 0, 0]); assert.equal(sum(days(700, 700)), 7); assert.equal(sum(days(-50, 700)), 0); assert.equal(days(-50, 700).length, 7); assert.deepEqual(days(200, 200, 2), [1, 1]); assert.deepEqual(days(0, 0), []); assert.deepEqual(days(698, 700), [1, 1, 1, 1, 1, 1, 1]); });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
