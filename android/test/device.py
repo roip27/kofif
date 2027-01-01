@@ -33,6 +33,7 @@ want(403, req('POST', f'{D}/{"cd" * 20}/in?documentId=a-2', x()), 'wrong key')
 want(403, req('POST', f'{D}/{K}/in?documentId=a-3', x(text=S('the whole message'))), 'extra field'); want(403, req('POST', f'{D}/{K}/in?documentId=a-4', x(amount=S('9'))), 'text amount'); want(403, req('POST', f'{D}/{K}/in?documentId=a-5', x(amount={'doubleValue': -4}))  , 'negative')
 want(200, req('GET', f'{D}/{K}/in', None, tok('mom')), 'a parent reads'); want(200, req('DELETE', f'{D}/{K}/in/a-1', None, tok('mom')), 'a parent deletes')
 
+os.environ['ANDROID_AVD_HOME'] = os.path.expanduser('~/avd'); os.makedirs(os.environ['ANDROID_AVD_HOME'], exist_ok=True)
 H = os.environ['ANDROID_HOME']; T0 = time.time(); log = lambda *a: print(f'[{int(time.time() - T0)}s]', *a, flush=True)
 def sh(c, timeout=90):
     log(c[-110:]); return subprocess.run(c, shell=True, check=True, text=True, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL).stdout
