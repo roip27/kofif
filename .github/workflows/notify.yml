@@ -1,6 +1,6 @@
 name: notifications
 on:
-  schedule: [{ cron: '13,43 5-19 * * *' }]
+  schedule: [{ cron: '*/20 5-19 * * *' }]
   workflow_dispatch: {}
 permissions: { contents: read, id-token: write, actions: write }
 concurrency: { group: push }
@@ -19,5 +19,5 @@ jobs:
       # GitHub מכבה הרצות מתוזמנות אחרי 60 יום בלי פעילות
       - if: always()
         run: |
-          curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $T" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/push.yml/enable"
+          curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $T" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/notify.yml/enable"
         env: { T: '${{ github.token }}' }
