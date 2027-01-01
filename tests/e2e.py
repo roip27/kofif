@@ -35,7 +35,7 @@ try:
     a('acc','sav')
     for k,v in [('saving',3000),('potM.ev',600),('potM.fix',550)]: g.fill(f'[data-c="{k}"]',str(v));g.keyboard.press('Enter');tick()
     a('go','split')
-    for k,v in [('shared.0',900),('shared.1',250),('shared.2',250),('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
+    for k,v in [('shared.0',1150),('shared.1',250),('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
     a('where');snap('03b-where');g.click('#dlg [value=no]');a('addshared');g.click('#dlg [value="i:kids:ילדים"]');tick();assert g.locator('input[value="ילדים"]').count()==1;snap('03c-kids');a('rmshared','kids');assert g.locator('input[value="ילדים"]').count()==0
     snap('03-split');a('go','week');snap('04-week0')
     def say(t): a('go','quick');g.fill('#qtext',t);tick()

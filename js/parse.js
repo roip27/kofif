@@ -37,7 +37,7 @@ const CATS = [
   ['ev', 'אירוע ומתנה', ['חתונה', 'מתנה', 'בר מצווה', 'בת מצווה', 'ברית', 'בריתה', 'יום הולדת', 'אירוע', 'חינה']],
   ['shared:super', 'סופר', ['סופר', 'סופרמרקט', 'מכולת', 'ירקות', 'ירקן', 'קצב', 'מאפייה', 'לחם', 'חלב', 'שופרסל', 'רמי לוי', 'יוחננוף', 'ויקטורי', 'טיב טעם', 'אושר עד', 'מגה', 'קרפור', 'חצי חינם', 'am pm']],
   ['shared:car', 'דלק ותחב״צ', ['דלק', 'תדלוק', 'תדלקתי', 'תידלקתי', 'בנזין', 'רכבת', 'אוטובוס', 'מונית', 'רב קו', 'רבקו', 'חניה', 'חנייה', 'פנגו', 'סלופארק', 'כביש 6', 'פז', 'סונול', 'דור אלון', 'גט', 'יאנגו', 'מוסך']],
-  ['shared:fun', 'בילוי משפחתי', ['מסעדה', 'מסעדת', 'סרט', 'קולנוע', 'אטרקציה', 'לונה פארק', 'פיצה', 'גלידה', 'המבורגר', 'וולט', 'wolt', 'תן ביס', 'סינמה סיטי', 'יס פלאנט', 'גימבורי', 'גן חיות', 'הצגה']],
+  ['fun', 'בילוי', ['מסעדה', 'מסעדת', 'סרט', 'קולנוע', 'אטרקציה', 'לונה פארק', 'פיצה', 'גלידה', 'המבורגר', 'וולט', 'wolt', 'תן ביס', 'סינמה סיטי', 'יס פלאנט', 'גימבורי', 'גן חיות', 'הצגה']],
   ['me', 'קפה', ['קפה', 'קפוצינו', 'ארומה', 'קופיקס', 'קפה גרג', 'לנדוור', 'מאפה']],
   ['me', 'אוכל', ['ארוחת צהריים', 'צהריים', 'פלאפל', 'שווארמה', 'סנדוויץ', 'כריך', 'חטיף']],
   ['me', 'בגדים', ['בגדים', 'בגד', 'נעליים', 'חולצה', 'מכנסיים', 'שמלה', 'זארה', 'קסטרו', 'פוקס', 'שיין', 'shein']],
@@ -45,7 +45,7 @@ const CATS = [
 ];
 // קטגוריות משותפות שלא לכל משפחה יש. בלי הקטגוריה, ההוצאה הולכת לחלופה
 const EXTRA = [
-  ['kids', 'fun', 'לילדים', ['צעצוע', 'צעצועים', 'לגו', 'בובה', 'משחק', 'משחקים', 'חיתולים', 'מטרנה', 'ציוד לגן']],
+  ['kids', 'me', 'לילדים', ['צעצוע', 'צעצועים', 'לגו', 'בובה', 'משחק', 'משחקים', 'חיתולים', 'מטרנה', 'ציוד לגן']],
   ['health', 'super', 'בריאות', ['תרופה', 'תרופות', 'בית מרקחת', 'סופר פארם', 'רופא', 'רופאה', 'רופא שיניים', 'משקפיים']],
   ['pets', 'super', 'חיות מחמד', ['וטרינר', 'אוכל לכלב', 'אוכל לחתול', 'אוכל לדגים']],
   ['house', 'super', 'דברים לבית', ['איקאה', 'כלי מיטה', 'מגבות', 'סירים']]
@@ -61,11 +61,13 @@ export function understand(text, fam, me, label) {
   const L = key && Object.hasOwn(fam.learn || {}, key) ? fam.learn[key] : null;
   if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
   const fix = CATS[0]; if (any(ts, fix[2])) return pick('fix', fix[1]);
+  // מתנה לילד שלנו היא פינוק של מי שקנה. מתנה לאירוע יורדת מקופת האירועים
+  if (has(ts, 'מתנה') && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(mine, 'מתנה לילדים');
   const bill = fam.bills.filter((b) => b.name && (has(ts, b.name) || (b.name.includes(' או ') && b.name.split(' או ').some((n) => has(ts, n))))).sort((a, b) => b.name.length - a.name.length)[0];
   if (bill) return pick('bills', bill.name, { billId: bill.id });
-  for (const [id, alt, cat, list] of EXTRA) if (any(ts, list)) { const to = [id, alt].map((x) => 'shared:' + x).find(ok); if (to) return pick(to, cat); }
+  for (const [id, alt, cat, list] of EXTRA) if (any(ts, list)) { const to = ok('shared:' + id) ? 'shared:' + id : alt === 'me' ? mine : ok('shared:' + alt) ? 'shared:' + alt : null; if (to) return pick(to, cat); }
   const line = fam.shared.find((s) => s.name && has(ts, s.name)); if (line) return pick('shared:' + line.id, line.name);
-  for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' ? mine : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }
+  for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' || (to === 'fun' && !fam.shared.some((s) => s.id === 'fun' && s.amount > 0)) ? mine : to === 'fun' ? 'shared:fun' : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }
   return { ...pick(mine, key || 'הוצאה'), sure: false };
 }
 

@@ -131,7 +131,7 @@ export function newFamily({ name, people, today }) {
     bills: [b('home', 'משכנתא או שכירות'), b('home', 'חשמל', 2), b('home', 'מים', 2), b('home', 'ארנונה', 12), b('home', 'גז', 2), b('media', 'אינטרנט'), b('media', 'טלוויזיה'), b('media', 'נטפליקס'), b('media', 'סלולר'),
       b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('ins', 'ביטוח רכב', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
     saving: 0, potM: { ev: 0, fix: 0 },
-    shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: 'דלק ותחב״צ', amount: 0 }, { id: 'fun', name: 'בילויים', amount: 0 }],
+    shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: 'דלק ותחב״צ', amount: 0 }],
     goals: [], learn: {}, base: null
   };
 }
