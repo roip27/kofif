@@ -18,7 +18,10 @@ test('שבוע מתחיל בראשון, גם סביב שעון קיץ', () => { 
 test('שבוע ראשון חלקי', () => { const f = fam(); f.start = '2027-01-01'; const v = C.weekView(f, [], {}, '2026-12-27', '2027-01-01'); assert.equal(v.rows[1].budget, Math.round(500 * 2 / 7)); assert.equal(v.pace, 0.5); });
 test('סגירה: כיסוי מהחיסכון ומהשבוע הבא', () => {
   const f = fam(), tx = [out('shared:super', 1120), out('person:a', 545), out('person:b', 310), out('person:c', 60)], v = C.weekView(f, tx, {}, '2027-01-03', '2027-01-10');
-  assert.equal(v.left, 465); const s = C.closing(v, 'save'), n = C.closing(v, 'next'); assert.deepEqual([s.net, s.over, n.net, n.carry], [465, 45, 510, { a: 45 }]);
+  assert.equal(v.left, 465); const s = C.closing(v, 'save'), n = C.closing(v, 'next'); assert.deepEqual([s.net, s.own, s.over, n.net, n.own, n.carry], [280, { a: -45, b: 190, c: 40 }, 45, 280, { a: 0, b: 190, c: 40 }, { a: 45 }]);
+  assert.equal(s.net + s.own.a + s.own.b + s.own.c, v.left); // שום שקל לא הולך לאיבוד
+  const W = { '2027-01-03': s }, give = { id: 'g', kind: 'move', from: 'fund:b', to: 'fund', amount: 100, date: '2027-01-11' }, buy = out('fund:b', 30, '2027-01-11'); assert.deepEqual(C.balances(f, [give, buy], W), { bills: 0, ev: 0, fix: 0, fund: 380, 'fund:a': -45, 'fund:b': 60, 'fund:c': 40 });
+  f.base = { date: '2027-01-10', ...C.balances(f, [], W) }; assert.equal(C.balances(f, [give, buy], W)['fund:b'], 60); f.people.splice(1, 1); const z = C.balances(f, [give, buy], W); assert.deepEqual([z.fund, 'fund:b' in z], [440, false]); assert.equal(C.average(W, 8, 'c'), 40);
   const nx = C.weekView(f, tx, { '2027-01-03': n }, '2027-01-10', '2027-01-10'); assert.equal(nx.rows[1].budget, 455);
 });
 test('שינוי תקציב לא משנה שבוע סגור', () => { const f = fam(), c = C.closing(C.weekView(f, [], {}, '2027-01-03', '2027-01-10'), 'save'); f.people[0].amount = 900; assert.equal(C.weekView(f, [], { '2027-01-03': c }, '2027-01-03', '2027-01-10').rows[1].budget, 500); });

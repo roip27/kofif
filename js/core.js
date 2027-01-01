@@ -85,7 +85,10 @@ export function closing(view, cover) {
   const roll = keep(view), under = r2(sum(view.rows, (x) => Math.max(0, x.left)) - sum(Object.values(roll), (x) => x)), over = r2(sum(view.rows, (x) => Math.max(0, -x.left)));
   const carry = {};
   if (cover === 'next') for (const x of view.rows) if (x.left < 0) carry[x.id] = -x.left;
-  return { under, over, net: cover === 'next' ? under : r2(under - over), carry, roll, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
+  // מה שנשאר לבית הולך ליעדי המשפחה, ומה שנשאר לאדם הולך ליעדים שלו. חריגה יורדת מאותה קופה
+  const to = (x) => (x.left < 0 ? (cover === 'next' ? 0 : x.left) : x.id === 'home' ? x.left - sum(Object.values(roll), (n) => n) : x.left);
+  const own = Object.fromEntries(view.rows.filter((x) => x.id !== 'home').map((x) => [x.id, r2(to(x))])), net = r2(to(view.rows.find((x) => x.id === 'home')));
+  return { under, over, net, own, carry, roll, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
 }
 
 export function openWeeks(f, weeks, today) {
@@ -109,11 +112,13 @@ export function balances(f, txs, weeks) {
   const b = { bills: 0, ev: 0, fix: 0, fund: 0, ...(f.base || {}) }, from = f.base?.date || '';
   for (const t of txs) {
     if (t.date < from) continue;
-    if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; }
-    else if (!isWeekly(t.to)) b[t.to] += t.kind === 'in' ? t.amount : -(t.eff ?? t.amount);
+    if (t.kind === 'move') { b[t.from] = (b[t.from] || 0) - t.amount; b[t.to] = (b[t.to] || 0) + t.amount; } else if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; }
+    else if (!isWeekly(t.to)) b[t.to] = (b[t.to] || 0) + (t.kind === 'in' ? t.amount : -(t.eff ?? t.amount));
   }
-  for (const [s, w] of Object.entries(weeks)) if (s >= from) b.fund += w.net;
-  return { bills: r2(b.bills), ev: r2(b.ev), fix: r2(b.fix), fund: r2(b.fund) };
+  for (const [s, w] of Object.entries(weeks)) if (s >= from) { b.fund += w.net; for (const [id, n] of Object.entries(w.own || {})) b['fund:' + id] = (b['fund:' + id] || 0) + n; }
+  // מי שכבר לא במשפחה: מה שחסך עובר לקופה המשפחתית
+  for (const k of Object.keys(b)) if (k.startsWith('fund:') && !f.people.some((p) => 'fund:' + p.id === k)) { b.fund += b[k]; delete b[k]; }
+  return Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'date').map(([k, n]) => [k, r2(n)]));
 }
 
 // אחרי כמה חודשים מקבעים יתרות, כדי לא לטעון את כל ההיסטוריה בכל פתיחה
@@ -144,8 +149,8 @@ export function goalShares(goals, fund) {
   return got;
 }
 
-export function average(weeks, n = 8) {
-  const last = Object.entries(weeks).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, n).map((x) => x[1].net);
+export function average(weeks, n = 8, who = null) {
+  const last = Object.entries(weeks).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, n).map((x) => (who ? x[1].own?.[who] || 0 : x[1].net));
   return last.length ? r2(last.reduce((a, b) => a + b, 0) / last.length) : 0;
 }
 

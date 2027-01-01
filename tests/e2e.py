@@ -86,8 +86,9 @@ try:
     a('go','week');snap('09-week');assert 'חריגה 45 ₪' in g.inner_text('main')
     a('person','home');snap('10-person');a('go','week');a('go','history');snap('11-history');g.locator('[data-a=edit]').first.click();snap('12-edit');g.click('#dlg [value=no]')
     g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-10T09:00:00+02:00'));g.clock.run_for(61000);a('go','week');snap('13-late')
-    g.locator('[data-a=close]').click();tick();a('cover','next');snap('14-close');net=g.inner_text('.card.sun .big');a('doclose');assert '455 ₪' in g.inner_text('.grid2'),g.inner_text('.grid2');print('net',net)
-    a('go','pots');snap('15-pots2');a('go','family');snap('16-family');assert 'כהן <b>' in g.inner_text('h1')
+    g.locator('[data-a=close]').click();tick();a('cover','next');snap('14-close');net=g.inner_text('.card.sun').replace('\n',' ');a('doclose');assert '455 ₪' in g.inner_text('.grid2'),g.inner_text('.grid2');print('net',net)
+    a('go','pots');snap('15-pots2');P2=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people.map(p=>p.id)");a('gtab',P2[1]);assert 'היעדים של אמא' in g.inner_text('main');a('goal','');assert g.input_value('#dlg [name=who]')==P2[1];g.fill('#dlg [name=name]','אוזניות');g.fill('#dlg [name=target]','600');g.click('#dlg [value=save]');tick();assert 'אוזניות' in g.inner_text('main') and 'חופשת קיץ' not in g.inner_text('main')
+    snap('15b-own');a('give',P2[1]);g.fill('#dlg [name=amount]','50');g.click('#dlg [value=ok]');tick();a('bought');g.fill('#dlg [name=amount]','100');g.click('#dlg [value=ok]');tick();assert 'אוזניות' not in g.inner_text('main');a('gtab','fund');assert 'חופשת קיץ' in g.inner_text('main');snap('15c-fam');a('go','family');snap('16-family');assert 'כהן <b>' in g.inner_text('h1')
     # עריכה בשבוע סגור נחסמת
     a('go','history') if g.locator('[data-v=history]').count() else (a('go','week'),a('go','history'));g.locator('[data-a=edit]').last.click();assert 'נסגר' in g.inner_text('#dlg');g.click('#dlg [value=no]')
     g.reload();tick();g.wait_for_selector('.gauge')
