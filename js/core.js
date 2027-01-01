@@ -133,6 +133,13 @@ export function rollBase(f, txs, weeks, today) {
   return { date: cut, ...balances(f, txs.filter((t) => t.date < cut), Object.fromEntries(Object.entries(weeks).filter(([s]) => s < cut))) };
 }
 
+// קופת החשבונות קדימה, חודש אחרי חודש, כולל ההפקדות שעוד יגיעו. need: כמה להכניס היום כדי שאף פעם לא יחסר
+export function billsAhead(f, have, today, months = 12) {
+  const dep = monthly(f).sinking, list = f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due).map((b) => ({ b, at: b.due < today ? today : b.due })), m0 = today.slice(0, 8) + '01'; let left = have, low = have, when = null, lowAt = null;
+  for (let k = 0; k < months; k++) { const m = addMonths(m0, k).slice(0, 7); if (k) left += dep; for (const x of list) while (x.at.slice(0, 7) <= m) { left -= x.b.amount; x.at = addMonths(x.at, x.b.freq); } if (left < -0.5 && !when) when = m; if (left < low) { low = left; lowAt = m; } }
+  return { need: r2(Math.max(0, -low)), when, lowAt };
+}
+
 // חשבון חודשי קבוע לא עובר בקופה, ולכן רק ההפרש מהסכום המתוכנן משפיע עליה
 export const billEffect = (bill, amount) => (bill && bill.freq === 1 ? r2(amount - bill.amount) : amount);
 

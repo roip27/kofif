@@ -82,6 +82,12 @@ try:
     a('go','inbox');g.fill('#sms','בכרטיסך 1234 אושרה עסקה בסך 412.00 ש"ח בבית העסק שופרסל דיל בתאריך 03/01/2027\n\nחיוב 960 ש"ח לטובת חברת החשמל\n\nעסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור\n\nקוד אימות 5544 ש"ח');a('readsms');snap('07-inbox');assert g.locator('[data-a=iok]').count()==2 and g.locator('[data-a=same]').count()==1
     a('same','0');a('iok','0');a('iskip','0');a('go','pots');snap('08-pots');t=g.inner_text('main');assert '−' not in t
     d=g.evaluate("JSON.parse(localStorage['kofif.v1'])");assert d['fam']['bills'][1]['due']=='2027-03-01',d['fam']['bills'][1]
+    BB=lambda:g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.bills.map(b=>[b.name,b.amount,b.due,b.freq])");keep=g.evaluate("localStorage['kofif.v1']")
+    a('nodue');snap('10a-nodue');g.locator('#dlg select').first.select_option(index=1);n0=sum(1 for b in BB() if b[2]);g.click('#dlg [value=save]');tick();assert sum(1 for b in BB() if b[2])==n0+1
+    g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);const x=d.fam.bills.find(b=>b.name=='ארנונה');x.amount=12000;x.freq=12;x.due='2027-01-01';localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','pots');snap('10b-short');a('short');snap('10c-short');g.locator('#dlg [value^="two:"]').first.click();tick();g.clock.run_for(50);assert [b for b in BB() if b[0]=='ארנונה'][0][1:]==[2000,'2027-01-01',2],BB()
+    if g.locator('#dlg[open]').count(): g.click('#dlg [value=add]');tick()
+    assert 'יחסר כסף' not in g.inner_text('main');g.evaluate("v=>{localStorage['kofif.v1']=v}",keep);g.reload();tick();a('go','pots')
+    a('goal','');g.wait_for_timeout(300);g.fill('#dlg [name=name]','טלסקופ');assert '🔭' in g.inner_html('#gpic');g.click('#dlg summary');g.fill('#psearch','פיל');snap('10d-pic');g.click('#dlg [data-pic="e:🐘"]');assert '🐘' in g.inner_html('#gpic');g.click('#dlg [value=no]')
     a('goal','');g.fill('#dlg [name=name]','חופשת קיץ');g.fill('#dlg [name=target]','1000');g.click('#dlg [value=save]');tick()
     a('go','week');snap('09-week');assert 'חריגה 45 ₪' in g.inner_text('main')
     a('person','home');snap('10-person');a('go','week');a('go','history');snap('11-history');g.locator('[data-a=edit]').first.click();snap('12-edit');g.click('#dlg [value=no]')

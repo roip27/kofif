@@ -52,3 +52,5 @@ dialog{border:0;border-radius:28px;padding:20px;width:min(480px,calc(100vw - 24p
 .sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin:0}.sub .mon{width:auto;margin-top:0}.est{min-height:32px;font-size:14px;color:var(--mut)}.est.on{color:#8a5a00}
 .who small{font-size:13px;font-weight:600}
 .rng{width:100%;min-height:44px;padding:0;background:none;accent-color:var(--teal)}
+.scene{display:block;width:100%;height:88px;overflow:hidden}.goal>.scene,#gpic .scene{height:96px}
+.pick{width:72px;height:48px;border-radius:14px;overflow:hidden;background:var(--bg);display:grid;place-items:center;border:3px solid transparent}.pick[aria-pressed=true]{border-color:var(--teal)}.pick .scene{width:150px;height:44px}

@@ -99,6 +99,17 @@ test('משוער ומדויק', () => {
   assert.equal(C.isEst({ freq: 2 }), true); assert.equal(C.isEst({ freq: 1 }), false); assert.equal(C.isEst({ freq: 1, est: true }), true); assert.equal(C.isEst({ freq: 12, est: false }), false);
   const h = [300, 400, 500, 600, 700, 800, 900].map((a) => ({ a })); assert.equal(C.learned({ freq: 2 }), null); assert.deepEqual(C.learned({ freq: 2, hist: h }), { amount: 650, n: 6 }); assert.deepEqual(C.learned({ freq: 12, hist: h }), { amount: 900, n: 1 }); assert.deepEqual(C.learned({ freq: 2, hist: h.slice(0, 1) }), { amount: 300, n: 1 }); assert.deepEqual(C.learned({ freq: 1, hist: h }), { amount: 900, n: 1 }); assert.equal(C.learned({ freq: 1, est: true, hist: h }).n, 7);
 });
+test('ציורים: ספרייה פתוחה לפי השם', async () => {
+  const fs = await import('node:fs'), V = await import('../js/scenes.js'); assert.match(V.scene('טלסקופ'), /^<svg/); // בלי המילון: מתנה, בלי ליפול
+  V.setPictures(JSON.parse(fs.readFileSync(new URL('../data/emoji-he.json', import.meta.url))));
+  for (const [n, e] of [['טלסקופ', '🔭'], ['כדור פורח', '🎈'], ['חתול', '🐈'], ['גיטרה חדשה', '🎸'], ['לפיל', '🐘']]) assert.ok(V.scene(n).includes(e), n);
+  for (const [n, k] of [['חופשה ביוון', 'beach'], ['אופניים חשמליים', 'bike'], ['ונצואלה', 'flight'], ['טיול לפורטוגל', 'flight'], ['אקווריום חדש', 'fish'], ['בלה בלה', null]]) assert.equal(V.sceneOf(n), k, n);
+  for (const bad of ['<script>', '"><img src=x>', 'e:<b>']) { assert.ok(!/<script|<img|<b>/.test(V.scene(bad, bad))); }
+});
+test('קופת חשבונות קדימה', () => {
+  const b = (amount, freq, due) => ({ id: due + amount, group: 'home', name: 'x', amount, freq, due }), f = { ...fam(), bills: [b(1200, 12, '2027-01-01'), b(600, 2, '2027-02-01')] }; // 100 + 300 בחודש
+  assert.deepEqual(C.billsAhead(f, 400, '2027-01-15', 12), { need: 1000, when: '2027-01', lowAt: '2027-02' }); assert.equal(C.billsAhead(f, 1400, '2027-01-15', 12).need, 0); assert.equal(C.billsAhead({ ...f, bills: [] }, 0, '2027-01-15').need, 0);
+});
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
