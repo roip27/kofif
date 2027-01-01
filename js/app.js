@@ -378,4 +378,18 @@ let day = today(); const newDay = () => { if (!document.hidden && day !== today(
 try { U.code = sessionStorage.getItem('kofif.join') || ''; } catch { /* בלי אחסון */ }
 fromHash(); addEventListener('hashchange', () => { fromHash(); onData(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(console.error); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('קופיף התעדכן. הגרסה החדשה תופיע בפתיחה הבאה'); }); }
+// עדכון לבד: כשעלתה גרסה חדשה טוענים אותה, אבל לא באמצע הקלדה, חלון פתוח או הוצאה שלא נשמרה
+let fresh = null;
+const idle = () => !$('#dlg').open && !U.busy && !U.rec && !U.text.trim() && !U.inbox.length && !$('#sms')?.value && D.fam && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName));
+function takeUpdate() {
+  if (!fresh || !idle()) return; let last = null; try { last = sessionStorage.getItem('kofif.updated'); } catch { return; }
+  if (last === fresh) return; // כבר ניסינו לטעון את הגרסה הזו, לא נכנסים ללולאה
+  sessionStorage.setItem('kofif.updated', fresh); sessionStorage.setItem('kofif.screen', JSON.stringify([['close', 'person'].includes(U.screen) ? 'week' : U.screen, U.open])); location.reload();
+}
+async function checkUpdate() {
+  if (document.hidden || navigator.onLine === false) return;
+  try { const t = await (await fetch('js/config.js', { cache: 'no-store' })).text(), v = t.match(/VERSION = '([^']+)'/)?.[1]; if (v && v !== VERSION) fresh = v; } catch { return; } takeUpdate();
+}
+try { const b = JSON.parse(sessionStorage.getItem('kofif.screen')); if (b) { sessionStorage.removeItem('kofif.screen'); [U.screen, U.open] = b; setTimeout(() => toast('קופיף התעדכן'), 1200); } } catch { /* בלי אחסון */ }
+document.addEventListener('visibilitychange', checkUpdate); setInterval(checkUpdate, 120000); setInterval(takeUpdate, 5000); setTimeout(checkUpdate, 4000);
 S.connect(onData);

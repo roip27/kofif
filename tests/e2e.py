@@ -1,6 +1,7 @@
 import sys,re
 from playwright.sync_api import sync_playwright as P
 import subprocess,time,datetime
+ver=['test']
 srv=subprocess.Popen(['python3','-m','http.server','8765'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
 errs=[];shots='/tmp/shots/'
 import os;os.makedirs(shots,exist_ok=True)
@@ -10,7 +11,7 @@ def over(g,n):
 try:
   with P() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    c=b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Jerusalem',locale='he',service_workers='block');c.route('**/js/config.js',lambda r:r.fulfill(content_type='text/javascript',body="export const VERSION='test';export const FIREBASE=null;export const GOOGLE_CLIENT=null;"));g=c.new_page()
+    c=b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Jerusalem',locale='he',service_workers='block');c.route('**/js/config.js',lambda r:r.fulfill(content_type='text/javascript',body=f"export const VERSION = '{ver[0]}';export const FIREBASE=null;export const GOOGLE_CLIENT=null;"));g=c.new_page()
     g.on('pageerror',lambda e:errs.append(('pageerror',str(e))));g.on('console',lambda m:errs.append(('console',m.text)) if m.type=='error' else None)
     g.clock.install(time=datetime.datetime.fromisoformat('2027-01-03T10:00:00+02:00'))
     snap=lambda n:(g.clock.run_for(4000),g.evaluate("()=>document.fonts.ready"),g.screenshot(path=shots+n+'.png',full_page=True),over(g,n))
@@ -59,6 +60,8 @@ try:
     # עריכה בשבוע סגור נחסמת
     a('go','history') if g.locator('[data-v=history]').count() else (a('go','week'),a('go','history'));g.locator('[data-a=edit]').last.click();assert 'נסגר' in g.inner_text('#dlg');g.click('#dlg [value=no]')
     g.reload();tick();g.wait_for_selector('.gauge')
+    a('go','quick');g.fill('#qtext','קפה');ver[0]='next';g.clock.run_for(130000);assert g.input_value('#qtext')=='קפה' # לא באמצע הקלדה
+    g.fill('#qtext','');a('go','budget');g.clock.run_for(6000);g.wait_for_timeout(800);tick();g.wait_for_selector('main');assert 'לאן הולך' in g.inner_text('h1');a('go','family');assert 'קופיף next' in g.inner_text('main'),g.inner_text('main')[-80:]
     for w,h in [(320,640),(1280,800)]:
         g.set_viewport_size({'width':w,'height':h})
         for s in ['week','pots','quick','budget','family']: a('go',s);snap(f'z{w}-{s}')
