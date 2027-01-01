@@ -272,7 +272,7 @@ const A = {
   create: () => { const people = U.setup.people.map((p) => ({ id: p.id, name: p.name.trim(), kind: p.kind, amount: 0 })).filter((p) => p.name); if (!U.setup.people[0].name.trim()) return toast('איך קוראים לך?'); const f = C.newFamily({ name: U.setup.name.trim() || 'המשפחה שלנו', people, today: today() }), me = people[0].id; if (D.user) tryIt(async () => { await S.createCloud(f, me); U.screen = 'budget'; }, 'לא הצלחתי לפתוח את המשפחה'); else { S.createLocal(f, me); U.open = 'inc'; go('budget'); } },
   local: () => { D.localTry = true; $('#app').innerHTML = `<main class="shell" style="padding-inline:16px;max-width:560px"><div class="stack">${head('ניסיון במכשיר הזה', 'אחר כך אפשר להעביר הכול לחשבון משותף')}${V.newFam()}</div></main>`; },
   signin: () => { if (S.inApp()) return dialog(`<h2>פותחים בדפדפן</h2><p>Google לא מאפשרת כניסה מתוך אפליקציה אחרת. פותחים את הקישור ב${S.isIOS ? 'ספארי' : 'כרום'} ונכנסים משם.</p><button class="btn" value="no">הבנתי</button>`, () => {}); tryIt(() => S.signIn(), 'הכניסה לא הצליחה'); },
-  signout: () => S.signOut(), lookup: () => tryIt(async () => { U.inv = await S.getInvite(S.cleanCode(U.code)); if (!U.inv) toast('הקוד לא נמצא או שפג תוקפו'); }, 'הקוד לא נמצא'), join: () => tryIt(async () => { await S.join(U.inv); U.inv = null; U.code = ''; U.screen = 'week'; toast('ברוכים הבאים!'); }, 'ההצטרפות לא הצליחה. מבקשים הזמנה חדשה'),
+  signout: () => S.signOut(), lookup: () => tryIt(async () => { U.inv = await S.getInvite(S.cleanCode(U.code)); if (!U.inv) { keepCode(''); toast('הקוד לא נמצא או שפג תוקפו'); } }, 'הקוד לא נמצא'), join: () => tryIt(async () => { await S.join(U.inv); U.inv = null; U.code = ''; keepCode(''); U.screen = 'week'; toast('ברוכים הבאים!'); }, 'ההצטרפות לא הצליחה. מבקשים הזמנה חדשה'),
   freq: (i) => { const b = D.fam.bills[i]; setPath(`bills.${i}.freq`, C.nextFreq(b.freq)); }, addinc: () => S.patchFam({ incomes: [...D.fam.incomes, { id: C.uid(), name: 'הכנסה', amount: 0 }] }), addbill: (g) => S.patchFam({ bills: [...D.fam.bills, { id: C.uid(), group: g, name: 'חשבון חדש', amount: 0, freq: 1, due: '' }] }), rm: (v) => { const [k, i] = v.split('.'), x = D.fam[k][i], f = () => S.patchFam({ [k]: D.fam[k].filter((y) => y.id !== x.id) }); if (x.amount) ask(`למחוק את ${esc(x.name)}?`, 'זה ישפיע על החישוב מעכשיו.', 'מחיקה', f, true); else f(); },
   step: (v) => { const [k, i, n] = v.split('.'), x = D.fam[k][i]; setPath(`${k}.${i}.amount`, Math.max(0, x.amount + Number(n))); }, addshared: () => dialog('<h2>קטגוריה משותפת</h2><label><span>שם</span><input name="name" maxlength="20" placeholder="חיות מחמד"></label><div class="row"><button class="btn grow" value="ok">הוספה</button><button class="btn soft" value="no">ביטול</button></div>', (f) => { const n = f.get('name').trim(); if (n) S.patchFam({ shared: [...D.fam.shared, { id: C.uid(), name: n, amount: 0 }] }); }),
   destmore: () => { U.more = true; $('#result').innerHTML = result(); }, idestmore: (i) => { U.inbox[i].more_ = true; render(); },
@@ -307,10 +307,12 @@ function upkeep() {
 function syncDeposit() { // כל עוד החודש לא התחלף, שינוי בתקציב מעדכן את ההפקדה שלו
   if (!D.fam || !parent() || (shared() && !D.synced)) return; const m = C.monthly(D.fam), t = D.txs.find((x) => x.id === 'dep-' + today().slice(0, 7)); if (!t) return; if (t.bills !== m.sinking || t.ev !== D.fam.potM.ev || t.fix !== D.fam.potM.fix || t.saving !== D.fam.saving) S.putTx({ ...t, bills: m.sinking, ev: D.fam.potM.ev, fix: D.fam.potM.fix, saving: D.fam.saving });
 }
+// הקוד נשמר בצד, כדי שלא ילך לאיבוד בזמן הכניסה עם Google
+const keepCode = (c) => { try { if (c) sessionStorage.setItem('kofif.join', c); else sessionStorage.removeItem('kofif.join'); } catch { /* בלי אחסון */ } };
 function fromHash() {
   const h = location.hash.slice(1); if (!h) return; const [k, v] = [h.split('=')[0], decodeURIComponent(h.slice(h.indexOf('=') + 1))];
-  if (k === 'join') { U.code = S.cleanCode(v); history.replaceState(null, '', location.pathname); if (D.fam && shared()) toast('כבר יש לך משפחה. כדי להצטרף לאחרת צריך קודם לעזוב'); }
-  if (k === 'sms') { U.shared = v; history.replaceState(null, '', location.pathname); } if (k === 'quick') { U.screen = 'quick'; history.replaceState(null, '', location.pathname); }
+  if (k === 'join') { U.code = S.cleanCode(v); keepCode(U.code); history.replaceState(null, '', location.pathname + location.search); if (D.fam && shared()) toast('כבר יש לך משפחה. כדי להצטרף לאחרת צריך קודם לעזוב'); }
+  if (k === 'sms') { U.shared = v; history.replaceState(null, '', location.pathname + location.search); } if (k === 'quick') { U.screen = 'quick'; history.replaceState(null, '', location.pathname + location.search); }
 }
 let invTried = null;
 function onData() {
@@ -322,6 +324,7 @@ function onData() {
   upkeep(); syncDeposit(); later();
 }
 let day = today(); const newDay = () => { if (!document.hidden && day !== today()) { day = today(); onData(); } }; document.addEventListener('visibilitychange', newDay); setInterval(newDay, 60000);
+try { U.code = sessionStorage.getItem('kofif.join') || ''; } catch { /* בלי אחסון */ }
 fromHash(); addEventListener('hashchange', () => { fromHash(); onData(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(console.error); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('קופיף התעדכן. הגרסה החדשה תופיע בפתיחה הבאה'); }); }
 S.connect(onData);
