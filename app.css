@@ -30,6 +30,7 @@ input,select,textarea{width:100%;min-height:46px;border:0;border-radius:23px;bac
 dialog{border:0;border-radius:28px;padding:20px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink);background:#fff}dialog::backdrop{background:#17403d99}
 #toast{position:fixed;z-index:20;bottom:calc(92px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--ink);color:#fff;border-radius:22px;padding:11px 20px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
 .code{font-size:26px;font-weight:600;direction:ltr;letter-spacing:.04em;text-align:center;user-select:all}.tbl{width:100%;border-collapse:collapse}.tbl td{padding:9px 4px;border-top:1px solid var(--line)}
+.more summary{min-height:44px;display:flex;align-items:center;justify-content:center;color:var(--teal);font-weight:500;cursor:pointer;list-style:none}.more summary::-webkit-details-marker{display:none}
 @media(max-width:359px){.grid2{grid-template-columns:1fr}}
 @media(min-width:900px){
 .shell{max-width:1240px;padding:28px 276px 40px 28px;margin:0 auto 0 auto;position:relative}

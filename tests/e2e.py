@@ -10,13 +10,13 @@ def over(g,n):
 try:
   with P() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-    c=b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Jerusalem',locale='he',service_workers='block');g=c.new_page()
+    c=b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Jerusalem',locale='he',service_workers='block');c.route('**/js/config.js',lambda r:r.fulfill(content_type='text/javascript',body="export const VERSION='test';export const FIREBASE=null;export const GOOGLE_CLIENT=null;"));g=c.new_page()
     g.on('pageerror',lambda e:errs.append(('pageerror',str(e))));g.on('console',lambda m:errs.append(('console',m.text)) if m.type=='error' else None)
     g.clock.install(time=datetime.datetime.fromisoformat('2027-01-03T10:00:00+02:00'))
     snap=lambda n:(g.clock.run_for(4000),g.evaluate("()=>document.fonts.ready"),g.screenshot(path=shots+n+'.png',full_page=True),over(g,n))
     tick=lambda:g.clock.run_for(60)
     a=lambda act,v=None:(g.locator(f'[data-a="{act}"]'+(f'[data-v="{v}"]' if v is not None else '')).first.click(),tick())
-    g.goto('http://localhost:8765/');tick();g.wait_for_selector('#fname')
+    g.goto('http://localhost:8765/?');tick();g.wait_for_selector('#fname')
     g.fill('#fname','כהן <b>');g.fill('#p0','אבא');a('addsetup');g.fill('#p1','אמא');a('addsetup');g.fill('#p2','הילדה');snap('01-start');a('create')
     g.fill('[data-c="incomes.0.amount"]','24000');a('acc','home');g.wait_for_selector('[data-c="bills.0.amount"]')
     for i,v in [(0,5200),(1,960),(2,320),(3,7440)]: g.fill(f'[data-c="bills.{i}.amount"]',str(v));g.keyboard.press('Enter');tick()
@@ -30,7 +30,7 @@ try:
     say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
     a('undo');a('go','week');assert '500 ₪' in g.inner_text('.grid2');say('קפה 545');g.keyboard.press('Enter');tick()
     say('סופר 412');a('save');say('תיקון מזגן 350');a('save');assert '200 ₪ בקופה' in g.inner_text('#result')
-    say('גרביים 30');assert 'לאן זה שייך' in g.inner_text('#result');pid=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people[2].id");a('dest','person:'+pid);a('save');say('גרביים 20');assert g.locator(f'[data-v="person:{pid}"][aria-pressed=true]').count()==1
+    say('גרביים 30');assert 'לאן זה שייך' in g.inner_text('#result');pid=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people[2].id");a('dest','person:'+pid);a('save');say('גרביים 20');assert 'הילדה' in g.inner_text('#result b') and g.locator('[data-a=destmore]').count()==1
     a('go','inbox');g.fill('#sms','בכרטיסך 1234 אושרה עסקה בסך 412.00 ש"ח בבית העסק שופרסל דיל בתאריך 03/01/2027\n\nחיוב 960 ש"ח לטובת חברת החשמל\n\nעסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור\n\nקוד אימות 5544 ש"ח');a('readsms');snap('07-inbox');assert g.locator('[data-a=iok]').count()==2 and g.locator('[data-a=same]').count()==1
     a('same','0');a('iok','0');a('iskip','0');a('go','pots');snap('08-pots');t=g.inner_text('main');assert '−' not in t
     d=g.evaluate("JSON.parse(localStorage['kofif.v1'])");assert d['fam']['bills'][1]['due']=='2027-03-10',d['fam']['bills'][1]
