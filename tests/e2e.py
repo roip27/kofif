@@ -24,7 +24,8 @@ try:
     g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.incomes=[{id:'old',name:'משכורת',amount:5}];localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','budget');a('acc','inc');a('incwhat','old');g.locator('#dlg [value^="who:"]').nth(1).click();tick();assert 'משכורת אמא' in g.inner_text('main') and g.locator('[data-c="incomes.0.amount"]').input_value()=='5'
     a('incwhat','');g.locator('#dlg [value^="who:"]').first.click();tick();snap('02b-income');g.fill('[data-c="incomes.1.amount"]','0')
     a('incwhat','');g.locator('#dlg [value^="who:"]').first.click();tick();assert 'עבודה שנייה של אבא' in g.inner_text('main')
-    a('incwhat','');g.click('#dlg [value=new]');tick();g.fill('#dlg [name=name]','סבתא');snap('02c-new');g.click('#dlg [value=ok]');tick();assert 'משכורת סבתא' in g.inner_text('main');snap('02d-income')
+    a('incwhat','');g.click('#dlg [value=new]');tick();g.fill('#dlg [name=name]','סבתא');snap('02c-new');g.click('#dlg [value=parent]');tick();assert 'משכורת סבתא' in g.inner_text('main');snap('02d-income')
+    a('incwhat','');snap('02e-who');g.click('#dlg [value=kids]');tick();snap('02f-kids');g.locator('#dlg [value^="who:"]').first.click();tick();assert 'משכורת הילדה' in g.inner_text('main');snap('02g-kid');a('editmode');g.click('[aria-label="מחיקת משכורת הילדה"]');tick();a('editmode');assert 'משכורת הילדה' not in g.inner_text('main')
     a('go','family');assert g.locator('[aria-label="הסרת סבתא"]').count()==1;g.click('[aria-label="הסרת סבתא"]');g.click('#dlg [value=yes]');tick();a('go','budget');assert 'הכנסות' in g.inner_text('main') and g.locator('[data-c$=".amount"][data-c^=incomes]').count()==3 and 'סבתא' not in g.inner_text('main')
     g.fill('[data-c="incomes.0.amount"]','24000');a('acc','home');g.wait_for_selector('[data-c="bills.0.amount"]')
     for i,v in [(0,5200),(1,960),(2,320),(3,7440)]: g.fill(f'[data-c="bills.{i}.amount"]',str(v));g.keyboard.press('Enter');tick()

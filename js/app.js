@@ -82,16 +82,18 @@ const amt = (path, v, label = 'סכום') => `<input class="amt" id="f-${path}" 
 const incName = (x) => (x.who && member(x.who) ? (x.name === 'משכורת' ? 'משכורת ' : x.name + ' של ') + member(x.who).name : x.name);
 const vague = (x) => !x.who && ['משכורת', 'הכנסה'].includes(x.name.trim());
 function incWhat(id) {
-  const old = D.fam.incomes.find((x) => x.id === id), adults = D.fam.people.filter((p) => p.kind === 'parent'), has = (p) => D.fam.incomes.some((x) => x.who === p.id && x.id !== id);
+  const old = D.fam.incomes.find((x) => x.id === id), adults = D.fam.people.filter((p) => p.kind === 'parent'), kids = D.fam.people.filter((p) => p.kind === 'child'), has = (p) => D.fam.incomes.some((x) => x.who === p.id && x.id !== id);
   const save = (o) => S.patchFam({ incomes: old ? D.fam.incomes.map((x) => (x.id === id ? { ...x, ...o } : x)) : [...D.fam.incomes, { id: C.uid(), amount: 0, ...o }] });
   const row = (v, pic, t) => `<button class="opt" style="background:var(--bg);border-color:var(--bg)" value="${v}">${pic}<b>${t}</b></button>`;
-  dialog(`<h2>של מי ההכנסה?</h2>${adults.map((p) => row('who:' + esc(p.id), face(p.id, 36), has(p) ? 'עבודה שנייה של ' + esc(p.name) : 'משכורת ' + esc(p.name))).join('')}${D.fam.people.length < 12 ? row('new', disc(I.plus, '#c9ebe2', 36), 'בן משפחה שעוד לא ברשימה') : ''}<p class="mut">או הכנסה של כל הבית</p><div class="chips">${['קצבת ילדים', 'שכר דירה', 'עסק'].map((n) => `<button class="chip" value="is:${n}">${n}</button>`).join('')}<button class="chip" value="other">אחר</button></div><button class="link" value="no" style="text-align:center">ביטול</button>`, (f, v) => {
-    if (v.startsWith('who:')) { const p = member(v.slice(4)); return void save({ who: p.id, name: has(p) ? 'עבודה שנייה' : 'משכורת' }); }
+  const salary = (p) => row('who:' + esc(p.id), face(p.id, 36), (has(p) ? 'עבודה שנייה של ' : 'משכורת ') + esc(p.name)), take = (v) => { const p = member(v.slice(4)); save({ who: p.id, name: has(p) ? 'עבודה שנייה' : 'משכורת' }); };
+  dialog(`<h2>של מי ההכנסה?</h2>${adults.map(salary).join('')}${kids.length ? row('kids', face(kids[0].id, 36), 'ילד/ה שעובד/ת') : ''}${D.fam.people.length < 12 ? row('new', disc(I.plus, '#c9ebe2', 36), 'בן משפחה שעוד לא ברשימה') : ''}<p class="mut">או הכנסה של כל הבית</p><div class="chips">${['קצבת ילדים', 'שכר דירה', 'עסק'].map((n) => `<button class="chip" value="is:${n}">${n}</button>`).join('')}<button class="chip" value="other">אחר</button></div><button class="link" value="no" style="text-align:center">ביטול</button>`, (f, v) => {
+    if (v.startsWith('who:')) return void take(v);
+    if (v === 'kids') return void setTimeout(() => dialog(`<h2>מי עובד/ת?</h2><p class="mut">רושמים רק את מה שנכנס לתקציב של הבית, לא כסף שנשאר אצל הילד/ה.</p>${kids.map(salary).join('')}<button class="link" value="no" style="text-align:center">ביטול</button>`, (g, w) => take(w)), 0);
     if (v.startsWith('is:')) return void save({ name: v.slice(3) });
     const isNew = v === 'new'; // שאלת המשך אחת: שם
-    setTimeout(() => dialog(`<h2>${isNew ? 'מי מצטרף למשפחה?' : 'איזו הכנסה זו?'}</h2><label><span>שם</span><input name="name" maxlength="${isNew ? 20 : 40}" autocomplete="off"></label>${isNew ? '<p class="mut">ייפתחו לו משכורת ותקציב אישי. הזמנה לאפליקציה שולחים אחר כך, ממסך ״משפחה״.</p>' : ''}<div class="row"><button class="btn grow" value="ok">הוספה</button><button class="btn soft" value="no">ביטול</button></div>`, (g) => {
+    setTimeout(() => dialog(`<h2>${isNew ? 'מי מצטרף למשפחה?' : 'איזו הכנסה זו?'}</h2><label><span>שם</span><input name="name" maxlength="${isNew ? 20 : 40}" autocomplete="off"></label>${isNew ? '<p class="mut">ייפתחו לו משכורת ותקציב אישי. הזמנה לאפליקציה שולחים אחר כך, ממסך ״משפחה״.</p>' : ''}<div class="row">${isNew ? '<button class="btn grow" value="parent">מבוגר</button><button class="btn grow" value="child">ילד/ה</button>' : '<button class="btn grow" value="ok">הוספה</button>'}<button class="btn soft" value="no">ביטול</button></div>`, (g, kind) => {
       const n = g.get('name').trim(); if (!n) { toast('חסר שם'); return false; } if (!isNew) return void save({ name: n });
-      const p = { id: C.uid(), name: n, kind: 'parent', amount: 0 }, o = { who: p.id, name: 'משכורת' };
+      const p = { id: C.uid(), name: n, kind, amount: 0 }, o = { who: p.id, name: 'משכורת' };
       S.patchFam({ people: [...D.fam.people, p], incomes: old ? D.fam.incomes.map((x) => (x.id === id ? { ...x, ...o } : x)) : [...D.fam.incomes, { id: C.uid(), amount: 0, ...o }] }); toast(`${n} ברשימת המשפחה`);
     }), 0);
   });
