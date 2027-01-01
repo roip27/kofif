@@ -33,23 +33,25 @@ want(403, req('POST', f'{D}/{"cd" * 20}/in?documentId=a-2', x()), 'wrong key')
 want(403, req('POST', f'{D}/{K}/in?documentId=a-3', x(text=S('the whole message'))), 'extra field'); want(403, req('POST', f'{D}/{K}/in?documentId=a-4', x(amount=S('9'))), 'text amount'); want(403, req('POST', f'{D}/{K}/in?documentId=a-5', x(amount={'doubleValue': -4}))  , 'negative')
 want(200, req('GET', f'{D}/{K}/in', None, tok('mom')), 'a parent reads'); want(200, req('DELETE', f'{D}/{K}/in/a-1', None, tok('mom')), 'a parent deletes')
 
-H = os.environ['ANDROID_HOME']; sh = lambda c, **k: subprocess.run(c, shell=True, check=True, text=True, capture_output=True, **k).stdout
+H = os.environ['ANDROID_HOME']; T0 = time.time(); log = lambda *a: print(f'[{int(time.time() - T0)}s]', *a, flush=True)
+def sh(c, timeout=90):
+    log(c[-110:]); return subprocess.run(c, shell=True, check=True, text=True, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL).stdout
 adb = lambda c: sh(f'{H}/platform-tools/adb {c}')
 IMG = 'system-images;android-34;google_apis;x86_64'
 sdk = sorted(glob.glob(H + '/cmdline-tools/*/bin/sdkmanager'))[-1]
-subprocess.run(f'yes | {sdk} "{IMG}" emulator platform-tools > /dev/null', shell=True, check=True)
+log('sdk'); subprocess.run(f'yes | {sdk} "{IMG}" emulator platform-tools > /dev/null', shell=True, check=True)
 subprocess.run(f'echo no | {os.path.dirname(sdk)}/avdmanager create avd -f -n p -k "{IMG}" -d pixel_5', shell=True, check=True, stdout=subprocess.DEVNULL)
-emu = subprocess.Popen([H + '/emulator/emulator', '-avd', 'p', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader_indirect'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-adb('wait-for-device')
+emu = subprocess.Popen([H + '/emulator/emulator', '-avd', 'p', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot', '-gpu', 'swiftshader_indirect'], stdin=subprocess.DEVNULL, stdout=open('out/emulator.txt', 'w'), stderr=subprocess.STDOUT)
+sh(f'{H}/platform-tools/adb wait-for-device', 180)
 for _ in range(150):
-    if subprocess.run(f'{H}/platform-tools/adb shell getprop sys.boot_completed', shell=True, text=True, capture_output=True).stdout.strip() == '1': break
+    if subprocess.run(f'{H}/platform-tools/adb shell getprop sys.boot_completed', shell=True, text=True, capture_output=True, timeout=30).stdout.strip() == '1': break
     time.sleep(2)
 time.sleep(15)
 def shot(n): sh(f'{H}/platform-tools/adb exec-out screencap -p > out/{n}.png')
 def tree():
     for _ in range(8):
         try: adb('shell uiautomator dump /sdcard/u.xml'); return adb('shell cat /sdcard/u.xml')
-        except subprocess.CalledProcessError: time.sleep(2)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired): time.sleep(2)
     return ''
 def tap(pat):
     for _ in range(12):
@@ -76,4 +78,4 @@ try:
     adb('shell am start -W -n il.kofif.sms/.MainActivity'); time.sleep(3); shot('5-after'); print('ALL OK')
 except BaseException:
     shot('fail'); print(sh(f'{H}/platform-tools/adb logcat -d -t 200 | grep -iE "kofif|AndroidRuntime|Sms" || true')); raise
-finally: emu.kill()
+finally: emu.kill(); subprocess.run('pkill -9 -f qemu-system', shell=True)
