@@ -16,6 +16,14 @@ export const FREQ = { 1: 'חודשי', 2: 'דו־חודשי', 3: 'רבעוני',
 export const nextFreq = (f) => ({ 1: 2, 2: 3, 3: 6, 6: 12, 12: 1 }[f] || 1);
 export const GROUPS = { home: 'הבית', car: 'הרכב', media: 'תקשורת ומנויים', kids: 'הילדים', ins: 'ביטוחים' };
 
+// כמה מההכנסה כבר מוקצה, הכול בחודש. שבוע שווה 52/12 בחודש; עד 5 ₪ זה רק עיגול
+export function alloc(f) {
+  const m = monthly(f), k = 52 / 12, home = r2(sum(f.shared, (x) => x.amount) * k), people = r2(sum(f.people, (x) => x.amount) * k), save = r2(f.saving + m.pots), used = r2(m.bills + save + home + people), left = r2(m.income - used);
+  const st = left < -5 ? 'over' : left > 5 ? 'free' : 'full';
+  // לא מעגלים ל־100% כשעוד נשאר כסף, וגם לא כשיש חריגה
+  const raw = m.income > 0 ? (used / m.income) * 100 : 0, pct = st === 'free' ? Math.min(99, Math.round(raw)) : st === 'over' ? Math.max(101, Math.round(raw)) : 100;
+  return { income: m.income, bills: m.bills, save, home, people, used, left, st, pct: m.income > 0 ? pct : 0, week: r2(left / k) };
+}
 export function monthly(f) {
   const income = sum(f.incomes, (x) => x.amount), bills = sum(f.bills, (b) => b.amount / b.freq);
   const sinking = sum(f.bills.filter((b) => b.freq > 1), (b) => b.amount / b.freq);

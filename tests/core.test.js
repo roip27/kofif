@@ -129,6 +129,10 @@ test('בננות: כל אחת תקציב של יום', async () => { const { day
   assert.deepEqual(days(350, 700), [1, 1, 1, 0.5, 0, 0, 0]); assert.equal(sum(days(700, 700)), 7); assert.equal(sum(days(-50, 700)), 0); assert.equal(days(-50, 700).length, 7); assert.deepEqual(days(200, 200, 2), [1, 1]); assert.deepEqual(days(0, 0), []); assert.deepEqual(days(698, 700), [1, 1, 1, 1, 1, 1, 1]); });
 test('חריגה: בננה על הפנים, ורק בחריגה', async () => { const { ape, den, mark, splat } = await import('../js/apes.js');
   for (const f of [(l) => ape(0, '#ff9b85', l, 100, l < 0 ? 'over' : 'ok'), (l) => den('#7db8ff', l, 100, 'ok'), (l) => mark(l < 0)]) { assert.ok(f(-1).includes(splat)); assert.ok(!f(0).includes(splat)); } });
+test('הקצאה: כמה מההכנסה תפוס ומה נשאר', () => { const f = (home, me) => ({ incomes: [{ amount: 10000 }], bills: [{ amount: 3000, freq: 1 }, { amount: 1200, freq: 12 }], saving: 900, potM: { ev: 100, fix: 100 }, shared: [{ amount: home }], people: [{ amount: me }] });
+  let x = C.alloc(f(600, 300)); assert.deepEqual([x.bills, x.save, x.home, x.people, x.used, x.left, x.st, x.pct], [3100, 1100, 2600, 1300, 8100, 1900, 'free', 81]);
+  x = C.alloc(f(1200, 300)); assert.deepEqual([x.left, x.st, x.pct, x.week], [-700, 'over', 107, -161.54]);
+  const m = C.monthly(f(0, 0)); x = C.alloc(f(m.week, 0)); assert.deepEqual([x.st, x.pct], ['full', 100]); });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
