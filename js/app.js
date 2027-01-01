@@ -552,12 +552,15 @@ async function notify(title, body, tag, go_) {
 }
 async function askNotify() {
   if (!canNotify()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'באייפון: קודם מוסיפים את קופיף למסך הבית' : 'הדפדפן הזה לא תומך בהתראות');
-  if (notifyOn()) { store('kofif.notify', false); toast('ההתראות כבויות'); return render(); }
+  if (notifyOn()) { store('kofif.notify', false); S.pushOff(); U.push = null; toast('ההתראות כבויות'); return render(); }
   const ok = await Notification.requestPermission(); store('kofif.notify', ok === 'granted'); store('kofif.noask', true); render(); if (ok !== 'granted') return toast('ההתראות חסומות. אפשר לאשר בהגדרות הדפדפן');
   background(); notify('ההתראות פועלות', 'נעדכן ב־50%, ב־90%, ובסוף שבוע עם חריגה.', 'kofif-on', 'week');
 }
-async function background() { try { const reg = await navigator.serviceWorker?.ready; if (reg?.periodicSync) await reg.periodicSync.register('kofif-week', { minInterval: 6 * 3600 * 1000 }); } catch { /* רק באפליקציה מותקנת באנדרואיד */ } }
+async function background() { joinPush(); try { const reg = await navigator.serviceWorker?.ready; if (reg?.periodicSync) await reg.periodicSync.register('kofif-week', { minInterval: 6 * 3600 * 1000 }); } catch { /* רק באפליקציה מותקנת באנדרואיד */ } }
+// רישום אצל השירות, כדי שהתראות יגיעו גם כשקופיף סגור. בלי ענן נשארות ההתראות מהמכשיר עצמו
+async function joinPush() { if (!notifyOn() || !shared() || !D.synced || U.push === D.fam?.id) return; U.push = D.fam.id; try { const reg = await navigator.serviceWorker?.ready; await S.pushOn(reg); } catch (e) { U.push = null; console.warn('push', e); } }
 function watch() {
+  joinPush();
   if (!D.fam || !D.me || (shared() && !D.synced)) return; const w = week(), r = w.rows.find((x) => x.id === D.me); if (!r) return;
   const lvl = !(r.budget > 0) ? 0 : r.left < 0 ? 100 : r.spent >= r.budget * 0.9 ? 90 : r.spent >= r.budget * 0.5 ? 50 : 0, key = D.me + w.start, old = store('kofif.level') || {}, was = old.key === key ? old.lvl : 0;
   if (lvl !== was || old.key !== key) store('kofif.level', { key, lvl });

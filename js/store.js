@@ -118,11 +118,23 @@ export function signIn() {
   return A.signInWithPopup(auth, p).catch((e) => { if (GOOGLE_CLIENT && e.code === 'auth/popup-blocked') return leave(); throw e; });
 }
 export async function signOut() {
+  await Promise.race([pushOff(), new Promise((r) => setTimeout(r, 3000))]);
   await Promise.race([F.waitForPendingWrites(db), new Promise((r) => setTimeout(r, 4000))]); // קודם שולחים מה שעוד לא נשלח
   famStop?.(); famStop = null; dropFam(); await A.signOut(auth);
   try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { console.warn(e); } // שלא יישארו נתונים במכשיר
   location.reload();
 }
+
+// ---- התראות מהשירות: רושמים את הטלפון הזה במשפחה, ומוחקים כשמכבים או יוצאים ----
+const PUSH = 'kofif.push';
+export async function pushOn(reg) {
+  if (D.mode !== 'cloud' || !D.fam || !reg?.pushManager) return false;
+  const M = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js'); if (!(await M.isSupported())) return false;
+  const token = await M.getToken(M.getMessaging(A.getAuth().app), { serviceWorkerRegistration: reg }); if (!token) return false;
+  const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].slice(0, 16).map((x) => x.toString(16).padStart(2, '0')).join(''), path = D.fam.id + '/' + id, was = load(PUSH, null); if (was?.path === path && Date.now() - was.at < 7 * 864e5) return true;
+  if (was && was.path !== path) await pushOff(); await F.setDoc(sub('push', id), { token, uid: D.user.uid, at: Date.now() }); localStorage.setItem(PUSH, JSON.stringify({ path, at: Date.now() })); return true;
+}
+export async function pushOff() { const was = load(PUSH, null); localStorage.removeItem(PUSH); if (was && F) { const [f, id] = was.path.split('/'); await F.deleteDoc(F.doc(db, 'families', f, 'push', id)).catch(console.warn); } }
 
 // ---- משפחה משותפת ----
 export async function createCloud(f, me, copy) {
@@ -146,12 +158,13 @@ export async function join(v) {
   b.delete(F.doc(db, 'invites', v.code)); await b.commit();
 }
 export async function removeMember(u) {
+  if (u === D.user.uid) await pushOff();
   const roles = { ...D.fam.roles }, links = { ...D.fam.links }; delete roles[u]; delete links[u];
   await F.updateDoc(famRef(), { members: D.fam.members.filter((x) => x !== u), roles, links });
 }
 export async function deleteFamily() {
   if (D.mode !== 'cloud') { wipeLocal(); Object.assign(D, { fam: null, txs: [], weeks: {}, secrets: {}, mode: null, role: null }); return emit(); }
   const id = D.fam.id; dropFam();
-  for (const c of ['tx', 'weeks']) { const s = await F.getDocs(F.collection(db, 'families', id, c)); for (let i = 0; i < s.docs.length; i += 400) { const b = F.writeBatch(db); s.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); } }
+  for (const c of ['tx', 'weeks', 'push']) { const s = await F.getDocs(F.collection(db, 'families', id, c)); for (let i = 0; i < s.docs.length; i += 400) { const b = F.writeBatch(db); s.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); } }
   await F.deleteDoc(F.doc(db, 'families', id));
 }

@@ -1,5 +1,5 @@
 // קודם מהרשת, כדי שכל עדכון יגיע מיד. בלי רשת: מהעותק השמור
-const C = 'kofif-3', CORE = ['./', 'app.css', 'js/app.js', 'js/core.js', 'js/parse.js', 'js/scenes.js', 'data/emoji-he.json', 'js/store.js', 'js/config.js', 'brand/mark.svg', 'brand/logo.svg', 'fonts/fredoka-hebrew-wght-normal.woff2', 'fonts/fredoka-latin-wght-normal.woff2', 'icons/icon-192.png', 'manifest.webmanifest'];
+const C = 'kofif-4', CORE = ['./', 'app.css', 'js/app.js', 'js/core.js', 'js/parse.js', 'js/scenes.js', 'data/emoji-he.json', 'js/store.js', 'js/config.js', 'brand/mark.svg', 'brand/logo.svg', 'fonts/fredoka-hebrew-wght-normal.woff2', 'fonts/fredoka-latin-wght-normal.woff2', 'icons/icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kofif-') && x !== C).map((x) => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', (e) => {
@@ -26,3 +26,5 @@ async function weekEnd(now = new Date()) {
 }
 self.addEventListener('periodicsync', (e) => { if (e.tag === 'kofif-week') e.waitUntil(weekEnd()); });
 self.addEventListener('notificationclick', (e) => { e.notification.close(); const go = e.notification.data?.go === 'close' ? 'close' : ''; e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => { const w = l.find((x) => x.url.startsWith(registration.scope)); if (w) { if (go) w.postMessage({ go }); return w.focus(); } return clients.openWindow(registration.scope + (go ? '#' + go : '')); })); });
+// התראה מהשירות. אותו tag כמו ההתראות המקומיות, כדי שאותה הודעה לא תופיע פעמיים
+self.addEventListener('push', (e) => { let d = {}; try { d = e.data.json().data || {}; } catch { /* הודעה ריקה */ } e.waitUntil(registration.showNotification(d.t || 'קופיף', { body: d.b || 'יש עדכון בתקציב', tag: d.tag || 'kofif', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'he', dir: 'rtl', data: { go: d.go } })); });

@@ -57,6 +57,13 @@ service cloud.firestore {
         allow update: if member() && ok(request.resource.data) && (role() == 'parent' || (childMay(resource.data) && childMay(request.resource.data)));
         allow delete: if member() && (role() == 'parent' || childMay(resource.data));
       }
+      // כתובת ההתראות של כל טלפון. כל אחד רושם ומוחק רק את שלו
+      match /push/{id} {
+        allow read: if member();
+        allow create, update: if member() && request.resource.data.keys().hasOnly(['token', 'uid', 'at']) && request.resource.data.uid == uid()
+          && request.resource.data.token is string && request.resource.data.token.size() < 600 && (resource == null || resource.data.uid == uid());
+        allow delete: if member() && (resource.data.uid == uid() || role() == 'parent');
+      }
       match /weeks/{start} {
         allow read: if member();
         allow write: if member() && role() == 'parent';

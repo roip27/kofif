@@ -1,0 +1,22 @@
+name: notifications
+on:
+  schedule: [{ cron: '7,37 5-19 * * *' }]
+  workflow_dispatch: {}
+permissions: { contents: read, id-token: write, actions: write }
+concurrency: { group: push }
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    if: github.repository == 'roip27/kofif' && github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+    env: { TZ: Asia/Jerusalem }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/cache@v4
+        with: { path: .push-state, key: 'push-${{ github.run_id }}', restore-keys: push- }
+      - run: node scripts/push.mjs
+      # GitHub מכבה הרצות מתוזמנות אחרי 60 יום בלי פעילות
+      - if: always()
+        run: curl -fsS -o /dev/null -X PUT -H "Authorization: Bearer $T" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/push.yml/enable"
+        env: { T: '${{ github.token }}' }
