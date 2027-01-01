@@ -64,6 +64,20 @@ service cloud.firestore {
           && request.resource.data.token is string && request.resource.data.token.size() < 600 && (resource == null || resource.data.uid == uid());
         allow delete: if member() && (resource.data.uid == uid() || role() == 'parent');
       }
+      // תיבה לחיובים שקורא ההודעות בטלפון שולח. מי שיש לו את המפתח הארוך רק מכניס חיוב: סכום, עסק ותאריך. לקרוא יכולים רק הורים במשפחה
+      match /drops/{key} {
+        allow read: if member() && role() == 'parent';
+        allow create: if member() && role() == 'parent' && key.matches('^[a-f0-9]{40}$') && request.resource.data.keys().hasOnly(['uid', 'pid', 'at']) && request.resource.data.uid == uid();
+        allow delete: if member() && role() == 'parent';
+        match /in/{id} {
+          function drop(x) {
+            return x.keys().hasOnly(['amount', 'shop', 'date', 'sig']) && x.amount is number && x.amount > 0 && x.amount < 1000000 && x.shop is string && x.shop.size() > 0 && x.shop.size() <= 60
+              && x.date is string && x.date.matches('^20[0-9]{2}-[0-9]{2}-[0-9]{2}$') && x.sig is string && x.sig.size() <= 12 && id.size() <= 40;
+          }
+          allow read, delete: if member() && role() == 'parent';
+          allow create: if key.matches('^[a-f0-9]{40}$') && exists(/databases/$(database)/documents/families/$(fam)/drops/$(key)) && drop(request.resource.data);
+        }
+      }
       match /weeks/{start} {
         allow read: if member();
         allow write: if member() && role() == 'parent';

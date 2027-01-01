@@ -1,0 +1,33 @@
+name: android reader
+on:
+  push: { branches: [main], paths: ['android/**', '.github/workflows/apk.yml', 'firestore.rules'] }
+  workflow_dispatch: {}
+permissions: { contents: write }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: parser
+        run: mkdir -p /tmp/jt && javac -encoding UTF-8 -d /tmp/jt android/src/il/kofif/sms/Parser.java android/test/ParserTest.java && java -cp /tmp/jt il.kofif.sms.ParserTest tests/sms.tsv
+      - name: build
+        run: |
+          mkdir -p out; android/build.sh out/unsigned.apk; android/build.sh out/test.apk http://10.0.2.2:8080/v1/projects/kofif-76a1d/databases/\(default\)/documents/
+          BT=$(ls -d $ANDROID_HOME/build-tools/3[4-6].* | sort -V | tail -1); cp $BT/lib/apksigner.jar out/
+          keytool -genkeypair -keystore /tmp/t.jks -storepass android -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=test
+          $BT/apksigner sign --ks /tmp/t.jks --ks-pass pass:android out/test.apk
+      - name: kvm
+        run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: rules and a pretend phone
+        run: |
+          echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"host":"0.0.0.0","port":8080},"ui":{"enabled":false}}}' > firebase.json
+          npx -y firebase-tools@13 emulators:exec --project kofif-76a1d 'python3 android/test/device.py'
+      - name: hand over
+        if: always()
+        run: |
+          rm -f out/test.apk; cd out; git init -q -b apk-out; git config user.name ci; git config user.email ci@users.noreply.github.com; git add -A; git commit -qm "build $GITHUB_SHA"
+          git -c http.extraheader="AUTHORIZATION: basic $(echo -n "x-access-token:$T" | base64 -w0)" push -qf https://github.com/$GITHUB_REPOSITORY apk-out
+        env: { T: '${{ github.token }}' }

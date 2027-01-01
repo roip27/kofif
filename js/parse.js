@@ -3,7 +3,7 @@ const WORDS = {
   אחד: 1, אחת: 1, שניים: 2, שתיים: 2, שני: 2, שתי: 2, שלוש: 3, שלושה: 3, ארבע: 4, ארבעה: 4, חמש: 5, חמישה: 5, שש: 6, שישה: 6, שבע: 7, שבעה: 7, שמונה: 8, תשע: 9, תשעה: 9, עשר: 10, עשרה: 10,
   עשרים: 20, שלושים: 30, ארבעים: 40, חמישים: 50, שישים: 60, שבעים: 70, שמונים: 80, תשעים: 90, מאה: 100, מאתיים: 200, אלף: 1000, אלפיים: 2000
 };
-const MONEY = '(?:₪|ש["״\'׳]?ח|שקלים|שקל|nis|ils)';
+const MONEY = '(?:₪|ש["״\'׳]{0,2}ח|שקלים|שקל|nis|ils)';
 const norm = (s) => String(s || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[־–—]/g, '-').replace(/\s+/g, ' ').trim();
 const toks = (s) => norm(s).toLowerCase().replace(/[^\p{L}\p{N}"״'׳ ]/gu, ' ').split(' ').filter(Boolean);
 // מילה זהה, או זהה אחרי אותיות שימוש: החשמל, בסופר, לקפה
@@ -109,20 +109,22 @@ export function understand(text, fam, me, label) {
 const hash = (s) => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
 // הודעת חיוב מחברת אשראי או מבנק. מחזיר null אם זו לא הודעת חיוב
 export function parseSms(raw, today) {
-  const t = norm(raw); if (!t || /קוד (?:אימות|חד|כניסה|זיהוי)|סיסמ|verification code|otp/i.test(t)) return null;
+  const t = norm(raw); if (!t || /קוד ה?(?:אימות|חד|כניסה|זיהוי|אישור|סודי)|(?:הקוד|קוד) (?:שלך|הוא)|סיסמ|verification code|otp/i.test(t)) return null;
   const amount = amountOf(t, true); if (!amount) return null;
   const refund = /זיכוי|זוכה|החזר כספי/.test(t);
   let shop = '';
-  for (const re of [/(?:בבית (?:ה)?עסק|בית (?:ה)?עסק|אצל|לטובת)\s*:?\s*([^,.;\n]{2,40})/, new RegExp(MONEY + '\\s*(?:,)?\\s*ב-?\\s*["״]?([^\\d,.;"״][^,.;"״]{1,40})', 'i'), /\bב-\s?([^\d\s,.;][^,.;]{1,40})/]) {
+  for (const re of [/(?:בבית (?:ה)?עסק|בית (?:ה)?עסק|אצל|לטובת)\s*:?\s*([^,.;\n]{2,40})/, new RegExp(MONEY + '\\s*(?:,)?\\s*ב-?\\s*["״]?([^\\d,.;"״][^,.;"״]{1,40})', 'i'), /\bב-\s?([^\d\s,.;][^,.;]{1,40})/, /\bat\s+([^,.;]{2,40})/i]) {
     const m = t.match(re); if (m) { shop = m[1]; break; }
   }
-  shop = shop.replace(/\s+(?:בתאריך|ביום|בשעה|בסך|בכרטיס|בוצע|אושר|על סך|ע"ס|לפרטים|http).*$/, '').replace(/\s*[-:]\s*$/, '').trim().replace(/^["״'](.*?)["״']?$/, '$1');
-  let date = today; const d = t.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b(?!\s*(?:₪|ש))/);
-  if (d && +d[1] <= 31 && +d[2] >= 1 && +d[2] <= 12 && +d[1] >= 1) {
+  shop = shop.replace(/\s+(?:בתאריך|ביום|בשעה|בסך|בכרטיס|בוצע|אושר|על סך|ע"ס|לפרטים|http|on \d|ב-?\d).*$/, '').replace(/\s*[-:]\s*$/, '').trim().replace(/^["״'](.*?)["״']?$/, '$1');
+  let date = today; const d = [...t.matchAll(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b(?!\s*(?:₪|ש))/g)].find((x) => +x[1] >= 1 && +x[1] <= 31 && +x[2] >= 1 && +x[2] <= 12);
+  if (d) {
     let y = d[3] ? +d[3] + (d[3].length === 2 ? 2000 : 0) : +today.slice(0, 4);
     const mk = () => `${y}-${String(d[2]).padStart(2, '0')}-${String(d[1]).padStart(2, '0')}`;
     if (!d[3] && mk() > today) y--; if (mk() <= today) date = mk();
   }
   return { amount, shop: shop || 'חיוב', date, refund, sig: hash(t), bare: !shop };
 }
+// לרישום לבד צריך להיות בטוחים: קנייה שאושרה, בשקלים. לא סירוב, לא חיוב חודשי, לא יתרה ולא הפקדה
+export const isCharge = (raw) => { const t = norm(raw); return new RegExp(MONEY, 'i').test(t) && /עסק|רכיש|קני|חויב|חיוב|שילמת|שולם|בכרטיס|purchase|transaction|charged|paid/i.test(t) && !/נדח|סורב|לא אושר|לא בוצע|בוטל|חיוב ה?חודשי|חיוב ה?קרוב|חיוב ה?הבא|יחויב|סך ה?חיובים|סה["״׳']?כ|יתרה|יתרת|הופקד|משכורת|הלוואה|מסגרת|מבצע|הטבה|הנחה|declined|refused|balance|cancel/i.test(t); };
 export const splitMessages = (s) => { const byGap = s.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean); if (byGap.length > 1) return byGap; const lines = s.split('\n').map((x) => x.trim()).filter(Boolean); return lines.length > 1 && lines.every((l) => amountOf(l, true)) ? lines : byGap; };

@@ -163,3 +163,6 @@ test('הודעות חיוב', () => {
   r = p('חיוב 1,960 ש"ח לטובת חברת החשמל'); assert.deepEqual([r.amount, P.understand('1960 ש"ח', fam(), 'a', r.shop).to], [1960, 'bills']); assert.equal(p('זיכוי בסך 50 ש"ח בבית העסק זארה').refund, true);
   assert.equal(p('עסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור').shop, 'גלגל"ץ סטור'); assert.equal(p('עסקה בסך 9 ש"ח בבית העסק "ארומה"').shop, 'ארומה'); r = p('עסקה בסך 20 ש"ח בבית העסק קיוסק ב-31/12'); assert.equal(r.date, '2026-12-31');
 });
+
+// אותו קובץ נבדק גם ב-Java, בקורא ההודעות שבטלפון (android/test/ParserTest.java)
+test('קורא ההודעות בטלפון ובאתר מסכימים', async () => { const fs = await import('node:fs'); for (const l of fs.readFileSync(new URL('./sms.tsv', import.meta.url), 'utf8').trimEnd().split('\n')) { const [t, want] = l.split('\t'), r = P.parseSms(t, '2027-01-05'); assert.equal(r ? [r.amount, r.shop, r.date, r.refund, r.sig, !r.refund && P.isCharge(t)].join('|') : '-', want, t); } });
