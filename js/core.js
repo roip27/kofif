@@ -109,13 +109,17 @@ export function openWeeks(f, weeks, today) {
   return out;
 }
 
+// קופת תיקונים עם תקרה: מה שמעליה עובר ליעדי המשפחה. נקבע לפי היתרה שלפני ההפקדה, כדי שתיקון באמצע החודש לא ישנה הפקדה שכבר נרשמה
+export function fixPart(f, txs, date) {
+  const m = f.potM.fix, cap = f.fixCap || 0; if (!cap) return { fix: m }; const have = balances(f, txs.filter((t) => t.date < date), {}).fix, fix = r2(Math.min(m, Math.max(0, cap - have))); return fix < m ? { fix, fund: r2(m - fix) } : { fix };
+}
 // הפקדות חודשיות לקופות שעוד לא נרשמו
 export function missingDeposits(f, txs, today) {
   const have = new Set(txs.filter((t) => t.kind === 'dep').map((t) => t.id)), m = monthly(f), out = [];
   const from = f.base?.date && f.base.date > f.start ? addMonths(f.base.date.slice(0, 8) + '01', 1) : f.start.slice(0, 8) + '01';
   for (let d = from; d <= today; d = addMonths(d, 1)) {
     const id = 'dep-' + d.slice(0, 7);
-    if (!have.has(id)) out.push({ id, kind: 'dep', date: d < f.start ? f.start : d, bills: m.sinking, ev: f.potM.ev, fix: f.potM.fix, saving: f.saving });
+    if (!have.has(id)) out.push({ id, kind: 'dep', date: d < f.start ? f.start : d, bills: m.sinking, ev: f.potM.ev, ...fixPart(f, [...txs, ...out], d < f.start ? f.start : d), saving: f.saving });
   }
   return out;
 }
@@ -126,7 +130,7 @@ export function balances(f, txs, weeks) {
     if (t.date < from) continue;
     for (const [g, n] of Object.entries(t.al || {})) b['goal:' + g] = (b['goal:' + g] || 0) + n;
     if (t.kind === 'al') continue;
-    if (t.kind === 'move') { b[t.from] = (b[t.from] || 0) - t.amount; b[t.to] = (b[t.to] || 0) + t.amount; } else if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; }
+    if (t.kind === 'move') { b[t.from] = (b[t.from] || 0) - t.amount; b[t.to] = (b[t.to] || 0) + t.amount; } else if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; b.fund += t.fund || 0; }
     else if (!isWeekly(t.to)) b[t.to] = (b[t.to] || 0) + (t.kind === 'in' ? t.amount : -(t.eff ?? t.amount));
   }
   for (const [s, w] of Object.entries(weeks)) if (s >= from) { for (const [g, n] of Object.entries(w.al || {})) b['goal:' + g] = (b['goal:' + g] || 0) + n; b.fund += w.net; for (const [id, n] of Object.entries(w.own || {})) b['fund:' + id] = (b['fund:' + id] || 0) + n; }
@@ -157,6 +161,23 @@ export function upcoming(f, today, days = 45) {
   const end = addDays(today, days);
   return f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due && b.due <= end).sort((a, b) => (a.due < b.due ? -1 : 1));
 }
+
+// ---- אירועים ותיקונים ----
+const monthsTo = (today, due) => Math.max(0, (Number(due.slice(0, 4)) - Number(today.slice(0, 4))) * 12 + Number(due.slice(5, 7)) - Number(today.slice(5, 7)));
+export const eventsOf = (f) => (f.events || []).filter((e) => !e.done).sort((a, b) => (a.due < b.due ? -1 : 1));
+// כמה להפריש בחודש כדי שיהיה כסף לכל אירוע בזמן. cur: ההפקדה של החודש שכבר בקופה. שינוי ההפרשה מעדכן גם אותה, ולכן גם היא נספרת
+export function eventPlan(f, have, today, cur) {
+  const now = cur === undefined ? 0 : 1;
+  const extra = f.evExtra || 0, dep = f.potM.ev, list = []; for (const e of eventsOf(f)) for (let due = e.due, n = 0; n < (e.yearly ? 2 : 1); n++, due = addMonths(due, 12)) list.push({ e, due, k: monthsTo(today, due) }); list.sort((a, b) => a.k - b.k);
+  let cum = 0, need = extra, miss = null; for (const x of list) { cum += x.e.amount; const gap = cum + extra * x.k - have; if (x.k) need = Math.max(need, (cum + extra * x.k - have + (cur || 0)) / (x.k + now)); if (!miss && gap - dep * x.k > 0.5) miss = { e: x.e, k: x.k, sum: r2(gap - dep * x.k) }; }
+  return { need: Math.ceil((need - 0.01) / 10) * 10, miss };
+}
+// כמה באמת יצא מהקופה בחודש, בממוצע, לפי חודשים מלאים בלבד. פחות משלושה חודשים זה עוד לא ממוצע
+export function potSpend(f, txs, k, today) {
+  const from = f.base?.date || f.start, first = from.slice(8) === '01' ? from : addMonths(from.slice(0, 8) + '01', 1), end = today.slice(0, 8) + '01', n = first < end ? monthsTo(first, end) : 0; if (n < 3) return null;
+  return { n, avg: Math.round(sum(txs.filter((t) => t.to === k && t.kind === 'out' && t.cat !== 'קופה' && t.date >= first && t.date < end), (t) => t.amount) / n / 10) * 10 };
+}
+export const monthsToFull = (have, cap, dep) => (have >= cap - 0.5 ? 0 : dep > 0 ? Math.ceil((cap - have) / dep) : null);
 
 // ---- יעדים ----
 // לכל יעד יש כסף משלו (goal:מזהה), והוא נשאר שלו גם כשמשנים את החלוקה. מה שבקופה ועוד לא שויך הוא free

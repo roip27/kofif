@@ -133,6 +133,17 @@ test('הקצאה: כמה מההכנסה תפוס ומה נשאר', () => { const
   let x = C.alloc(f(600, 300)); assert.deepEqual([x.bills, x.save, x.home, x.people, x.used, x.left, x.st, x.pct], [3100, 1100, 2600, 1300, 8100, 1900, 'free', 81]);
   x = C.alloc(f(1200, 300)); assert.deepEqual([x.left, x.st, x.pct, x.week], [-700, 'over', 107, -161.54]);
   const m = C.monthly(f(0, 0)); x = C.alloc(f(m.week, 0)); assert.deepEqual([x.st, x.pct], ['full', 100]); });
+test('אירועים: כמה להפריש בחודש, ומתי לא יספיק', () => { const f = { potM: { ev: 200, fix: 0 }, evExtra: 100, events: [{ id: 'a', name: 'חתונה', due: '2027-03-01', amount: 800 }, { id: 'b', name: 'בר מצווה', due: '2027-07-01', amount: 1000 }, { id: 'c', due: '2027-02-01', amount: 9999, done: true }] };
+  let p = C.eventPlan(f, 200, '2027-01-10'); assert.equal(p.need, 400); assert.deepEqual([p.miss.e.id, p.miss.sum], ['a', 400]);
+  p = C.eventPlan({ ...f, potM: { ev: 400, fix: 0 } }, 200, '2027-01-10'); assert.equal(p.miss, null); p = C.eventPlan({ ...f, events: [] }, 0, '2027-01-10'); assert.deepEqual(p, { need: 100, miss: null });
+  p = C.eventPlan({ potM: { ev: 50, fix: 0 }, events: [{ id: 'y', due: '2027-01-01', amount: 600, yearly: true }] }, 600, '2027-01-10'); assert.equal(p.need, 50); assert.equal(p.miss, null);
+  const g = { potM: { ev: 300, fix: 0 }, events: [{ id: 'w', due: '2027-03-01', amount: 2400 }, { id: 'd', due: '2027-01-01', amount: 200 }] }; p = C.eventPlan(g, 300, '2027-01-03', 300); assert.equal(p.need, 870); assert.equal(C.eventPlan({ ...g, potM: { ev: 870, fix: 0 } }, 870, '2027-01-03', 870).miss, null); assert.equal(C.eventPlan({ ...g, potM: { ev: 870, fix: 0 } }, 870, '2027-01-03', 870).need, 870); });
+test('תיקונים: מעל התקרה עובר ליעדים, ותיקון ממלא מחדש', () => { const f = { ...fam(), fixCap: 1000, potM: { ev: 0, fix: 400 } }, run = (txs, d) => [...txs, ...C.missingDeposits(f, txs, d)];
+  let x = run([], '2027-03-10'); assert.deepEqual(x.map((d) => [d.fix, d.fund || 0]), [[400, 0], [400, 0], [200, 200]]); let b = C.balances(f, x, {}); assert.deepEqual([b.fix, b.fund], [1000, 200]);
+  x = run([...x, { id: 'r', kind: 'out', to: 'fix', amount: 700, date: '2027-03-15', text: '' }], '2027-04-02'); assert.deepEqual([x.at(-1).fix, x.at(-1).fund || 0], [400, 0]); assert.equal(C.balances(f, x, {}).fix, 700);
+  assert.deepEqual(C.fixPart(f, x.filter((d) => d.id !== 'dep-2027-03'), '2027-03-01'), { fix: 200, fund: 200 }); assert.equal(C.monthsToFull(700, 1000, 400), 1); assert.equal(C.monthsToFull(1000, 1000, 400), 0); });
+test('ממוצע מהקופה רק אחרי שלושה חודשים מלאים', () => { const f = { start: '2027-01-10' }, o = (date, amount, cat = '') => ({ kind: 'out', to: 'fix', date, amount, cat }), l = [o('2027-01-15', 5000), o('2027-02-03', 900), o('2027-04-20', 600), o('2027-04-21', 9000, 'קופה'), o('2027-05-02', 800)];
+  assert.equal(C.potSpend(f, l, 'fix', '2027-04-28'), null); assert.deepEqual(C.potSpend(f, l, 'fix', '2027-05-05'), { n: 3, avg: 500 }); });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
