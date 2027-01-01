@@ -38,7 +38,14 @@ const destName = (to, billId) => (to === 'bills' ? billLabel(billId) : to === 'e
 const destColor = (to) => (to === 'bills' ? '#569be8' : to === 'ev' ? '#b9a2f5' : to === 'fix' ? '#3fb496' : to.startsWith('fund') ? '#f5b83d' : C.isShared(to) ? '#7db8ff' : look(to.slice(7))[1]);
 const week = (start = C.weekOf(today())) => C.weekView(D.fam, D.txs, D.weeks, start, today());
 const bal = () => C.balances(D.fam, D.txs, D.weeks);
-const go = (s) => { if (U.rec) { U.rec.dead = true; U.rec.abort?.(); U.rec = null; } if (s !== U.screen) { U.miss = ''; U.sect = null; } U.screen = s; U.undo = U.for = U.last = U.sect = null; U.fix = false; U.more = U.edit = false; render(); scrollTo(0, 0); };
+const show = (s) => { if (U.rec) { U.rec.dead = true; U.rec.abort?.(); U.rec = null; } if (s !== U.screen) { U.miss = ''; U.sect = null; } U.screen = s; U.undo = U.for = U.last = U.sect = null; U.fix = false; U.more = U.edit = false; render(); scrollTo(0, 0); };
+// כפתור אחורה של הטלפון: כל מסך נרשם בהיסטוריה. מתחת לכולם יש רישום "דלת", ומי שמגיע אליו נשאל אם לצאת
+const snap = (n = history.state?.n || 1) => ({ k: 's', n, screen: U.screen, who: U.who, pot: U.pot, closing: U.closing, open: U.open, month: U.month, at: scrollY });
+const mark = () => { if (history.state?.k === 's') history.replaceState(snap(), ''); };
+const go = (s) => { const same = s === U.screen && s !== 'person' && s !== 'close', was = U.leaveAs || null; U.leaveAs = null; show(s); if (unwind || history.state?.k !== 's' || same) return unwind || mark(); const n = history.state.n || 1;
+  // "השבוע" הוא הבית: חוזרים לתחילת המסלול, כדי שלא יצטברו עשרות מסכים עד היציאה
+  if (s === 'week') { if (n > 1) { unwind = true; return history.go(1 - n); } return mark(); } if (was) history.replaceState(was, ''); history.pushState(snap(n + 1), ''); };
+let unwind = false;
 
 // ---- מסכים ----
 const V = {};
@@ -518,7 +525,7 @@ const A = {
   sharelink: () => share('קופיף: תקציב שבועי לכל המשפחה. פותחים משפחה משלכם ומתחילים', location.origin + location.pathname), install: () => { if (installEvent) { installEvent.prompt(); installEvent = null; } else dialog(`<h2>הוספה למסך הבית</h2><p>${S.isIOS ? 'בספארי: לוחצים על כפתור השיתוף, ואז על ״הוספה למסך הבית״.' : 'בתפריט הדפדפן (שלוש הנקודות) בוחרים ״התקנת האפליקציה״ או ״הוספה למסך הבית״.'}</p><button class="btn" value="no">הבנתי</button>`, () => {}); }
 };
 let installEvent = null; addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; });
-document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (document.activeElement?.dataset?.c) document.activeElement.blur(); A[b.dataset.a](b.dataset.v, b); });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (document.activeElement?.dataset?.c) document.activeElement.blur(); U.leaveAs = D.ready && history.state?.k === 's' ? snap() : null; A[b.dataset.a](b.dataset.v, b); U.leaveAs = null; mark(); });
 document.addEventListener('input', (e) => { const t = e.target; if ('share' in t.dataset) { t.closest('.card').querySelector('p').textContent = `מכל 100 ₪ שנשארו בסוף השבוע: ${100 - t.value} ל${member(U.pot).name}, ${t.value} למשפחה`; return; } dirty = t.id; if (t.id === 'qtext') { U.text = t.value; U.miss = ''; U.heard = ''; if (!U.text) U.voice = false; U.undo = null; U.sect = U.dest = U.bill = null; $('#result').innerHTML = result(); } else if (t.dataset.k) { const r = t.dataset.k.split('.'); let o = U; for (const k of r.slice(0, -1)) o = o[k]; o[r.at(-1)] = t.value; } });
 document.addEventListener('change', (e) => { const t = e.target; dirty = null; if ('share' in t.dataset) { const id = U.pot; S.patchFam({ people: D.fam.people.map((x) => (x.id === id ? { ...x, give: Number(t.value) } : x)) }); return void toast('יחול מסגירת השבוע הבאה'); } if (t.dataset.c && D.fam) { let v = t.value.trim(); if ('n' in t.dataset) v = toNum(v); else if (!v && t.tagName !== 'SELECT') return render(); if (t.dataset.c === 'newcar') S.patchFam({ cars: [{ id: C.uid(), name: v }] }); else setPath(t.dataset.c, v); } else if (t.dataset.a2) { U[t.dataset.a2] = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.a2 === 'bill') U.dest = 'bills'; $('#result').innerHTML = result(); } });
 document.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; if (e.target.id === 'qtext') { e.preventDefault(); saveDraft(U.voice ? 'voice' : 'text', U.secret); } else if (e.target.dataset?.c) e.target.blur(); });
@@ -538,8 +545,8 @@ function syncDeposit() { // כל עוד החודש לא התחלף, שינוי �
 const keepCode = (c) => { try { if (c) sessionStorage.setItem('kofif.join', c); else sessionStorage.removeItem('kofif.join'); } catch { /* בלי אחסון */ } };
 function fromHash() {
   const h = location.hash.slice(1); if (!h) return; const [k, v] = [h.split('=')[0], decodeURIComponent(h.slice(h.indexOf('=') + 1))];
-  if (k === 'join') { U.code = S.cleanCode(v); keepCode(U.code); history.replaceState(null, '', location.pathname + location.search); if (D.fam && shared()) toast('כבר יש לך משפחה. כדי להצטרף לאחרת צריך קודם לעזוב'); }
-  if (k === 'sms') { U.shared = v; history.replaceState(null, '', location.pathname + location.search); } if (k === 'close') { U.asked = null; U.screen = 'week'; history.replaceState(null, '', location.pathname + location.search); if (D.fam) onData(); } if (k === 'quick') { U.screen = 'quick'; history.replaceState(null, '', location.pathname + location.search); }
+  if (k === 'join') { U.code = S.cleanCode(v); keepCode(U.code); history.replaceState(history.state, '', location.pathname + location.search); if (D.fam && shared()) toast('כבר יש לך משפחה. כדי להצטרף לאחרת צריך קודם לעזוב'); }
+  if (k === 'sms') { U.shared = v; history.replaceState(history.state, '', location.pathname + location.search); } if (k === 'close') { U.asked = null; U.screen = 'week'; history.replaceState(history.state, '', location.pathname + location.search); if (D.fam) onData(); } if (k === 'quick') { U.screen = 'quick'; history.replaceState(history.state, '', location.pathname + location.search); }
 }
 let invTried = null;
 // ---- התראות ----
@@ -577,9 +584,20 @@ function onData() {
   if (copy?.fam) { offered = true; ask('להעביר את התקציב מהמכשיר?', `כבר התחלתם תקציב במכשיר הזה (${esc(copy.fam.name)}). אפשר להמשיך איתו בחשבון המשותף.`, 'העברה', () => { tryIt(async () => { await S.createCloud(copy.fam, copy.me, copy); S.wipeLocal(); }, 'ההעברה לא הצליחה'); }); }
   upkeep(); syncDeposit(); later(); watch(); if (D.fam && parent() && D.synced !== false && U.asked !== C.weekOf(today())) { const late = C.openWeeks(D.fam, D.weeks, today()); if (late.length && U.screen === 'week' && !$('#dlg').open) { U.asked = C.weekOf(today()); A.close(late[0]); } }
 }
-let day = today(); const newDay = () => { if (!document.hidden && day !== today()) { day = today(); onData(); } }; document.addEventListener('visibilitychange', newDay); setInterval(newDay, 60000); navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.go) { location.hash = e.data.go; fromHash(); } }); if (notifyOn()) background();
+let day = today(); const newDay = () => { if (!document.hidden && day !== today()) { day = today(); onData(); } }; document.addEventListener('visibilitychange', newDay); setInterval(newDay, 60000); navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.go === 'close' && D.fam) { const late = C.openWeeks(D.fam, D.weeks, today()); if (late.length) A.close(late[0]); else go('week'); } }); if (notifyOn()) background();
 try { U.code = sessionStorage.getItem('kofif.join') || ''; } catch { /* בלי אחסון */ }
 fromHash(); addEventListener('hashchange', () => { fromHash(); onData(); });
+if (!history.state?.k) history.replaceState({ k: 'door' }, '');
+// הרישום הראשון נוסף רק אחרי נגיעה: הדפדפן מדלג על רישום שנוסף בלי פעולה של המשתמש
+addEventListener('click', () => { if (D.ready && history.state?.k === 'door' && !U.exit) history.pushState(snap(1), ''); }, true);
+let skip = false; const stay = () => { U.exit = false; skip = true; history.go(1); };
+addEventListener('popstate', (e) => {
+  if (skip) { skip = false; return; } if (unwind) { unwind = false; const now = snap(2); history.replaceState({ ...snap(1), screen: 'week' }, ''); if (U.screen !== 'week') history.pushState(now, ''); return; } const t = e.state, d = $('#dlg'); if (!t?.k) return;
+  if (d.open) { d.close('no'); skip = true; return history.go(1); } // קודם סוגרים את החלון הפתוח
+  if (t.k === 'door') { U.exit = true; dialog('<h2>לצאת מקופיף?</h2><div class="row"><button class="btn grow" value="no">להישאר</button><button class="btn soft" value="out">יציאה</button></div>', () => { U.exit = false; U.out = true; history.back(); setTimeout(() => { window.close(); setTimeout(() => { U.out = false; if (!document.hidden) toast('אפשר לסגור את החלון'); }, 400); }, 300); }); return; }
+  Object.assign(U, { who: t.who, pot: t.pot, closing: t.closing, open: t.open, month: t.month }); let to = t.screen; if (to === 'close' && (!D.fam || !C.openWeeks(D.fam, D.weeks, today()).includes(t.closing))) to = 'week'; show(to); scrollTo(0, t.at || 0);
+});
+$('#dlg').addEventListener('close', () => { if (U.exit && !U.out) stay(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(console.error); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('קופיף התעדכן. הגרסה החדשה תופיע בפתיחה הבאה'); }); }
 // עדכון לבד: כשעלתה גרסה חדשה טוענים אותה, אבל לא באמצע הקלדה, חלון פתוח או הוצאה שלא נשמרה
 let fresh = null;
