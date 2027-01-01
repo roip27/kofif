@@ -29,7 +29,9 @@ try:
     a('go','family');assert g.locator('[aria-label="הסרת סבתא"]').count()==1;g.click('[aria-label="הסרת סבתא"]');g.click('#dlg [value=yes]');tick();a('go','budget');assert 'הכנסות' in g.inner_text('main') and g.locator('[data-c$=".amount"][data-c^=incomes]').count()==3 and 'סבתא' not in g.inner_text('main')
     g.fill('[data-c="incomes.0.amount"]','24000');a('acc','home');g.wait_for_selector('[data-c="bills.0.amount"]')
     for i,v in [(0,5200),(1,960),(2,320),(3,7440)]: g.fill(f'[data-c="bills.{i}.amount"]',str(v));g.keyboard.press('Enter');tick()
-    g.fill('[data-c="bills.1.due"]','2027-01-10');g.keyboard.press('Tab');tick();snap('02-budget')
+    g.select_option('[data-c="bills.1.due"]','2027-01-01');tick();assert g.locator('[data-c="bills.1.due"]').is_visible() and g.locator('[data-c="bills.1.due"]').input_value()=='2027-01-01';snap('02-budget')
+    a('addbill','home');snap('02h-add');g.click('#dlg [value="i:1:ועד בית"]');tick();assert g.locator('input[value="ועד בית"]').count()==1;a('addbill','home');assert g.locator('#dlg [value="i:1:ועד בית"]').count()==0;g.fill('#dlg [name=name]','בריכה');g.keyboard.press('Enter');tick();assert g.locator('input[value="בריכה"]').count()==1
+    a('go','pots');assert 'החודש' in g.inner_text('main');snap('02i-pots');a('go','budget')
     a('acc','sav')
     for k,v in [('saving',3000),('potM.ev',600),('potM.fix',550)]: g.fill(f'[data-c="{k}"]',str(v));g.keyboard.press('Enter');tick()
     a('go','split')
@@ -42,7 +44,7 @@ try:
     say('גרביים 30');assert 'לאן זה שייך' in g.inner_text('#result');pid=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people[2].id");a('dest','person:'+pid);a('save');say('גרביים 20');assert 'הילדה' in g.inner_text('#result b') and g.locator('[data-a=destmore]').count()==1
     a('go','inbox');g.fill('#sms','בכרטיסך 1234 אושרה עסקה בסך 412.00 ש"ח בבית העסק שופרסל דיל בתאריך 03/01/2027\n\nחיוב 960 ש"ח לטובת חברת החשמל\n\nעסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור\n\nקוד אימות 5544 ש"ח');a('readsms');snap('07-inbox');assert g.locator('[data-a=iok]').count()==2 and g.locator('[data-a=same]').count()==1
     a('same','0');a('iok','0');a('iskip','0');a('go','pots');snap('08-pots');t=g.inner_text('main');assert '−' not in t
-    d=g.evaluate("JSON.parse(localStorage['kofif.v1'])");assert d['fam']['bills'][1]['due']=='2027-03-10',d['fam']['bills'][1]
+    d=g.evaluate("JSON.parse(localStorage['kofif.v1'])");assert d['fam']['bills'][1]['due']=='2027-03-01',d['fam']['bills'][1]
     a('goal','');g.fill('#dlg [name=name]','חופשת קיץ');g.fill('#dlg [name=target]','1000');g.click('#dlg [value=save]');tick()
     a('go','week');snap('09-week');assert 'חריגה 45 ₪' in g.inner_text('main')
     a('person','home');snap('10-person');a('go','week');a('go','history');snap('11-history');g.locator('[data-a=edit]').first.click();snap('12-edit');g.click('#dlg [value=no]')
