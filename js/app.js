@@ -27,7 +27,7 @@ const disc = (d, c, n = 32) => `<svg class="face" aria-hidden="true" width="${n}
 const bar = (pct, c, track) => `<div class="bar"${track ? ` style="background:${track}"` : ''}><i style="width:${Math.max(0, Math.min(100, pct))}%;background:${c}"></i></div>`;
 
 // ---- מצב המסך ----
-const U = { screen: 'week', open: null, text: '', dest: null, bill: null, cat: null, date: null, undo: null, cover: 'save', setup: { name: '', people: [{ id: C.uid(), name: '', kind: 'parent' }] }, code: '', inbox: [], filter: 'all', month: null, busy: false, rec: null };
+const U = { screen: 'week', open: null, text: '', dest: null, bill: null, cat: null, date: null, undo: null, setup: { name: '', people: [{ id: C.uid(), name: '', kind: 'parent' }] }, code: '', inbox: [], filter: 'all', month: null, busy: false, rec: null };
 const parent = () => D.role === 'parent', canAdd = () => D.role === 'parent' || (D.role === 'child' && D.me);
 const member = (id) => D.fam.people.find((p) => p.id === id);
 const shared = () => D.mode === 'cloud';
@@ -55,19 +55,18 @@ V.newFam = () => `<div class="card stack"><h2>פותחים משפחה חדשה</
 <div><span class="mut" style="margin:0 6px">מי בבית? השורה הראשונה היא אתם</span>${U.setup.people.map((p, i) => `<div class="row" style="margin-top:8px">${face('', 40, 'happy', LOOKS[i % LOOKS.length])}<input id="p${i}" aria-label="שם" data-k="setup.people.${i}.name" value="${esc(p.name)}" maxlength="20" autocomplete="off"><button class="chip" data-a="kind" data-v="${i}" ${i ? '' : 'disabled'}>${p.kind === 'parent' ? 'הורה' : 'ילד/ה'}</button>${i ? `<button class="x" data-a="rmsetup" data-v="${i}" aria-label="הסרה">×</button>` : ''}</div>`).join('')}
 ${U.setup.people.length < 12 ? '<button class="link" data-a="addsetup">הוספת בן משפחה</button>' : ''}</div><button class="btn" data-a="create" ${U.busy ? 'disabled' : ''}>מתחילים</button></div>`;
 
-// קשת אחת לכולם: החלק הצבוע הוא מה שנשאר, והקו הוא איפה כדאי להיות בסוף היום
-function arc(left, budget, pace, color, track, tick) {
-  const f = budget > 0 ? Math.max(0, Math.min(1, left / budget)) : 0, a = Math.PI * pace, at = (r) => `${120 + r * Math.cos(a)} ${112 - r * Math.sin(a)}`, d = 'M220 112 A100 100 0 0 0 20 112';
-  return `<svg class="arc" aria-hidden="true" viewBox="0 0 240 124"><path d="${d}" fill="none" stroke="${track}" stroke-width="20" stroke-linecap="round"/>${f > 0.004 ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="20" stroke-linecap="round" stroke-dasharray="${f * 314.2} 400"/>` : ''}${budget > 0 && left >= 0 ? `<path d="M${at(93)} L${at(117)}" stroke="${tick}" stroke-width="5" stroke-linecap="round"/>` : ''}</svg>`;
+// הדמות עצמה היא המד: מלאה בתחילת השבוע, ומתרוקנת ככל שמוציאים
+function vessel(r, mood) {
+  const [sh, col] = look(r.id), f = r.budget > 0 ? Math.max(0, Math.min(1, r.left / r.budget)) : 0, id = 'v' + String(r.id).replace(/[^\w]/g, ''), y = 45 - 42 * f, over = r.left < 0;
+  return `<svg class="vessel" aria-hidden="true" viewBox="0 0 48 48"><defs><clipPath id="${id}"><path d="${SHAPES[sh]}"/></clipPath></defs><path d="${SHAPES[sh]}" fill="${over ? '#ffe3dc' : '#f1f7f5'}"/>${f > 0.003 ? `<g clip-path="url(#${id})"><path d="M0 48 V${y} ${f < 0.995 ? `q6 -2.4 12 0 t12 0 t12 0 t12 0` : 'H48'} V48Z" fill="${col}"/></g>` : ''}<path d="${SHAPES[sh]}" fill="none" stroke="${over ? '#d1495b' : col}" stroke-width="2.4" stroke-linejoin="round"${over ? ' stroke-dasharray="4 3.4"' : ''}/><circle cx="17" cy="24" r="2.3" fill="#17403d"/><circle cx="31" cy="24" r="2.3" fill="#17403d"/><path d="${MOUTH[mood]}" fill="none" stroke="#17403d" stroke-width="2.3" stroke-linecap="round"/></svg>`;
 }
 const stateOf = (r, w) => (r.left < 0 ? ['over', 'חריגה'] : !r.budget ? ['none', 'בלי תקציב'] : r.left / r.budget < w.pace - 0.001 ? ['fast', 'מהר מדי'] : ['ok', 'בקצב']);
 const gaugeOf = (w) => {
   const st = stateOf(w, w)[0], day = C.daysBetween(w.start, today()), per = w.daysLeft ? Math.floor(Math.max(0, w.left) / w.daysLeft) : 0;
   const say = !w.budget ? 'עוד לא חילקתם תקציב לשבוע' : w.left < 0 ? 'עוצרים ונושמים. בסוף השבוע תבחרו מאיפה לכסות.' : w.daysLeft === 1 ? `היום האחרון. אפשר עוד ${nis(per)}` : `אפשר להוציא ${nis(per)} ביום עד שבת`;
-  return `<div class="hero gauge ${st}"><div class="days" aria-hidden="true">${['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map((d, i) => `<span class="${i === day ? 'now' : i < day ? 'past' : ''}">${d}</span>`).join('')}</div><div class="arcbox">${arc(w.left, w.budget, w.pace, w.left < 0 ? '#ff9b85' : st === 'fast' ? '#ffb454' : '#ffd668', '#ffffff2b', '#fff')}<div class="in"><small>${w.left < 0 ? 'חרגנו יחד ב' : 'נשאר לכולנו'}</small><b>${nis(Math.abs(Math.round(w.left)))}</b><small>מתוך ${nis(Math.round(w.budget))}</small></div></div><p class="say">${say}</p></div>`;
+  return `<div class="hero gauge ${st}"><div class="days" aria-hidden="true">${['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'].map((d, i) => `<span class="${i === day ? 'now' : i < day ? 'past' : ''}">${d}</span>`).join('')}</div><small>${w.left < 0 ? 'חרגנו יחד ב' : 'נשאר לכולנו השבוע'}</small><b class="sum">${nis(Math.abs(Math.round(w.left)))}</b><div class="tank"><i style="width:${w.budget > 0 ? Math.max(0, Math.min(100, (w.left / w.budget) * 100)) : 0}%"></i></div><div class="ends"><span>תקציב ${nis(Math.round(w.budget))}</span><span>הוצאנו ${nis(Math.round(w.rows.reduce((t, x) => t + x.spent, 0)))}</span></div><p class="say">${say}</p></div>`;
 };
-// כרטיס עם אותה קשת, לבית ולכל אחד
-const miniOf = (r, w) => { const [st, t] = stateOf(r, w), c = look(r.id)[1]; return `<button class="card pcard mini" data-a="person" data-v="${esc(r.id)}"><span class="arcbox">${arc(r.left, r.budget, w.pace, c, r.left < 0 ? '#ffb9ab' : '#e6f1ee', '#17403d')}<span class="in">${face(r.id, 50, faceMood(r, w))}</span></span><span class="nmz">${esc(r.name)}</span><span class="num ${r.left < 0 ? 'bad' : ''}">${r.left < 0 ? 'חריגה ' : ''}${nis(Math.abs(Math.round(r.left)))}</span><small>${r.budget || r.spent ? `${r.left < 0 ? 'התקציב' : 'נשארו מתוך'} ${nis(Math.round(r.budget))}` : 'לוחצים כדי לקבוע'}</small><span class="tag ${st}">${t}</span></button>`; };
+const miniOf = (r, w) => { const [st] = stateOf(r, w), per = w.daysLeft ? Math.floor(Math.max(0, r.left) / w.daysLeft) : 0, tag = { over: 'חריגה', none: parent() ? 'קובעים תקציב' : 'בלי תקציב', fast: `לאט, ${nis(per)} ליום`, ok: w.daysLeft === 1 ? 'היום האחרון' : `${nis(per)} ליום` }[st]; return `<button class="card pcard mini" data-a="person" data-v="${esc(r.id)}">${vessel(r, faceMood(r, w))}<span class="nmz">${esc(r.name)}</span><small>${r.left < 0 ? 'חריגה של' : 'נשארו'}</small><span class="num ${r.left < 0 ? 'bad' : ''}">${nis(Math.abs(Math.round(r.left)))}</span><small>הוצאו ${fmt.format(Math.round(r.spent))} מתוך ${fmt.format(Math.round(r.budget))}</small><span class="tag ${st}">${tag}</span></button>`; };
 const faceMood = (r, w) => (r.left < 0 ? 'sad' : r.budget && r.left / r.budget < w.pace - 0.001 ? 'flat' : 'happy');
 const txItem = (t) => { const mine = t.kind === 'out' && (parent() || t.by === myUid()); return `<button class="item" ${mine ? `data-a="edit" data-v="${esc(t.id)}"` : 'disabled style="opacity:1"'}><span class="dot" style="background:${destColor(t.to)}"></span><span class="grow">${esc(txName(t))}<small>${esc(destName(t.to, t.billId))}, ${when(t.date)}</small></span><span class="num">${t.kind === 'in' ? '+' : ''}${nis(t.amount)}</span></button>`; };
 const myUid = () => (shared() ? D.user?.uid : 'local');
@@ -80,7 +79,8 @@ ${!m.income && parent() ? `<div class="card sun row"><img src="brand/mark.svg" w
 ${late.length && parent() && D.synced !== false ? `<button class="card sun row" data-a="close" data-v="${late[0]}" style="text-align:start;width:100%"><span class="badge">${late.length}</span><span class="grow"><b>${late.length === 1 ? 'שבוע מחכה לסגירה' : 'שבועות מחכים לסגירה'}</b><br>${short(late[0])} עד ${short(C.addDays(late[0], 6))}</span></button>` : ''}
 ${parent() && m.income && m.rest > 0 && (!m.given || D.fam.people.some((x) => !x.amount)) ? `<div class="card sun row"><div class="grow"><b>${nis(m.rest)} בשבוע מחכים לחלוקה</b><p class="mut">קובעים כמה לכל אחד וכמה לבית</p></div><button class="btn sm" data-a="go" data-v="split">מחלקים</button></div>` : ''}
 ${C.factor(D.fam, w.start) < 1 && w.budget > 0 ? `<div class="card sky"><b>השבוע הראשון חלקי</b><p class="mut">התחלתם באמצע השבוע, אז התקציב חושב רק לימים שנשארו בו. ביום ראשון, ${short(C.addDays(w.start, 7))}, מתחיל שבוע מלא.</p></div>` : ''}
-<div class="wide2 stack">${gaugeOf(w)}<div><div class="grid2">${w.rows.map((r) => miniOf(r, w)).join('')}</div>${w.budget > 0 ? '<p class="mut key"><i></i>הקו מסמן כמה כדאי שיישאר בסוף היום</p>' : ''}</div>
+${canNotify() && D.me && Notification.permission !== 'denied' && !notifyOn() && !store('kofif.noask') && m.given ? '<div class="card row"><div class="grow"><b>התראות לטלפון הזה?</b><p class="mut">ב־50%, ב־90%, ובסוף שבוע עם חריגה</p></div><button class="btn sm" data-a="notify">להפעיל</button><button class="x" data-a="noask" aria-label="לא עכשיו">×</button></div>' : ''}
+<div class="wide2 stack">${gaugeOf(w)}<div><div class="grid2">${w.rows.map((r) => miniOf(r, w)).join('')}</div></div>
 <div class="card full"><div class="row"><h2 class="grow">הוצאות אחרונות</h2><button class="link" data-a="go" data-v="history">הכול</button></div>${rec.length ? rec.map(txItem).join('') : '<p class="mut">שבוע נקי. לוחצים על הפלוס כדי לרשום.</p>'}</div></div>
 </div>`;
 };
@@ -312,11 +312,24 @@ function putAl(who, al) { const n = Object.values(al).reduce((t, x) => t + Math.
 // כסף שנכנס לקופת יעדים מתחלק מיד לפי החלוקה
 const withAl = (t) => { const k = t.to, who = k.startsWith('fund:') ? k.slice(5) : null; if (!k.startsWith('fund') || (t.kind !== 'in' && t.kind !== 'move')) return t; const b = bal(); b[k] = (b[k] || 0) + t.amount; return { ...t, al: C.allot(D.fam, b, who, today()) }; };
 
+// מי שחרג נשאל מאיפה להשלים: יעד מסוים שלו, כסף שלו שעוד לא שויך, או התקציב שלו בשבוע הבא
+function gaps(start) {
+  const w = C.weekView(D.fam, D.txs, D.weeks, start, today()), b = bal(), by = D.fam.cover?.start === start ? D.fam.cover.by || {} : {}, take = {}, al = {};
+  const list = w.rows.filter((r) => r.left < 0).map((r) => {
+    const who = r.id === 'home' ? null : r.id, over = Math.round(-r.left * 100) / 100, v = C.goalView(D.fam, b, who, today()), src = [...v.items.filter((x) => x.have >= 1).map((x) => ({ k: x.g.id, n: x.g.name, have: x.have })), ...(v.free >= 1 ? [{ k: 'free', n: 'כסף שעוד לא שויך ליעד', have: v.free }] : [])];
+    const pick = by[r.id] === 'next' || !src.length ? 'next' : src.some((x) => x.k === by[r.id]) ? by[r.id] : null, from = src.find((x) => x.k === pick), t = from ? Math.min(over, from.have) : 0; take[r.id] = t; if (from && from.k !== 'free' && t) al[from.k] = -t;
+    return { r, over, src, pick, t };
+  });
+  return { w, list, al, c: C.closing(w, take), ready: list.every((x) => x.pick) };
+}
 V.close = () => {
-  const start = U.closing, w = C.weekView(D.fam, D.txs, D.weeks, start, today()), c = C.closing(w, U.cover), b = bal(), names = w.rows.filter((r) => r.left < 0).map((r) => esc(r.name)).join(', ');
+  const start = U.closing, { w, list, c, ready } = gaps(start), b = bal(), p = parent();
+  const opt = (id, k, on, t, d) => `<button class="opt" data-a="cover" data-v="${esc(id)}|${esc(k)}" aria-pressed="${on}"><i></i><span><b>${t}</b><small>${d}</small></span></button>`;
+  const ask = ({ r, over, src, pick }) => { const nxt = (r.id === 'home' ? D.fam.shared.reduce((t, x) => t + x.amount, 0) : member(r.id).amount), after = (n) => `בשבוע הבא ${r.id === 'home' ? 'לבית' : 'ל' + esc(r.name)}: ${nis(nxt - n)} במקום ${nis(nxt)}`;
+    return `<div class="stack gap"><div class="row head">${face(r.id, 44, 'sad')}<h2 class="grow">${r.id === 'home' ? 'הבית חרג' : esc(r.name) + ', חריגה'} של ${nis(over)}<span class="mut" style="display:block;font-weight:400">${src.length ? 'מאיפה להשלים?' : 'עוד אין כסף ביעדים, אז זה יורד מהשבוע הבא'}</span></h2></div>${src.map((x) => opt(r.id, x.k, pick === x.k, x.k === 'free' ? x.n : `מהיעד ${esc(x.n)}`, x.have >= over ? `יש בו ${nis(x.have)}, יישארו ${nis(x.have - over)}` : `יש בו רק ${nis(x.have)}. את השאר, ${nis(over - x.have)}, נוריד מהשבוע הבא`)).join('')}${opt(r.id, 'next', pick === 'next', 'מהתקציב של השבוע הבא', after(over))}</div>`; };
   return `<div class="stack narrow">${head('איך היה השבוע?', `${short(w.start)} עד ${short(w.end)}`)}<div class="card">${w.rows.map((r) => `<div class="item" style="min-height:58px">${face(r.id, 40, r.left < 0 ? 'sad' : 'happy')}<span class="grow">${esc(r.name)}<small>${nis(r.spent)} מתוך ${nis(r.budget)}</small></span><span class="num ${r.left < 0 ? 'bad' : ''}">${r.left < 0 ? 'חריגה' : 'נשארו'} ${nis(Math.abs(r.left))}</span></div>`).join('')}</div>
-${c.over ? `<h2 class="head">הייתה חריגה של ${nis(c.over)}. מאיפה מכסים?</h2><button class="opt" data-a="cover" data-v="save" aria-pressed="${U.cover === 'save'}"><i></i><span><b>מהכסף שנחסך</b><small>יורד מהיעדים של מי שחרג: ${names}</small></span></button><button class="opt" data-a="cover" data-v="next" aria-pressed="${U.cover === 'next'}"><i></i><span><b>מהתקציב של השבוע הבא</b><small>יורד מהתקציב של ${names}</small></span></button>` : ''}
-<div class="card sun stack"><div><h2>מה נכנס ליעדים</h2>${[['fund', 'המשפחה', c.net], ...D.fam.people.map((p) => ['fund:' + p.id, p.name, c.own[p.id] || 0])].map(([k, n, x]) => `<div class="item" style="border-color:#17403d22"><span class="grow">${esc(n)}<small style="color:inherit">בקופה יהיו ${nis((b[k] || 0) + x)}</small></span><span class="num ${x < 0 ? 'bad' : ''}" style="font-size:22px">${x > 0 ? '+' : x < 0 ? '−' : ''}${nis(Math.abs(x))}</span></div>`).join('')}</div>${Object.entries(c.roll).map(([id, n]) => `<p>${nis(n)} של ${esc(D.fam.shared.find((s) => s.id === id)?.name || '')} מחכים לשבוע הבא</p>`).join('')}<p class="mut">שכחתם הוצאה מהשבוע הזה? רושמים אותה לפני הסגירה.</p><button class="btn" data-a="doclose">יאללה, שבוע חדש</button></div><button class="link" style="text-align:center" data-a="go" data-v="week">עוד לא</button></div>`;
+${list.map(ask).join('')}
+<div class="card sun stack"><div><h2>מה נכנס ליעדים</h2>${[['fund', 'המשפחה', c.net], ...D.fam.people.map((p) => ['fund:' + p.id, p.name, c.own[p.id] || 0])].map(([k, n, x]) => `<div class="item" style="border-color:#17403d22"><span class="grow">${esc(n)}<small style="color:inherit">בקופה יהיו ${nis((b[k] || 0) + x)}</small></span><span class="num ${x < 0 ? 'bad' : ''}" style="font-size:22px">${x > 0 ? '+' : x < 0 ? '−' : ''}${nis(Math.abs(x))}</span></div>`).join('')}</div>${Object.entries(c.roll).map(([id, n]) => `<p>${nis(n)} של ${esc(D.fam.shared.find((s) => s.id === id)?.name || '')} מחכים לשבוע הבא</p>`).join('')}<p class="mut">שכחתם הוצאה מהשבוע הזה? רושמים אותה לפני הסגירה.</p><button class="btn" data-a="doclose" ${ready ? '' : 'disabled'}>${ready ? 'יאללה, שבוע חדש' : 'קודם בוחרים מאיפה להשלים'}</button></div><button class="link" style="text-align:center" data-a="go" data-v="week">עוד לא</button></div>`;
 };
 
 V.person = () => {
@@ -341,6 +354,7 @@ ${f.people.map((x, i) => { const u = linked[x.id]; return `<div class="card row"
 ${p && f.people.length < 12 ? '<div class="row"><button class="btn soft grow" data-a="addperson" data-v="parent">הוספת מבוגר</button><button class="btn soft grow" data-a="addperson" data-v="child">הוספת ילד/ה</button></div>' : ''}
 <div class="card sky row"><svg aria-hidden="true" width="70" height="78" viewBox="0 0 84 92" style="flex:none"><path d="M24 40 V26 a18 18 0 0 1 36 0 V40" fill="none" stroke="#569be8" stroke-width="9"/><rect x="8" y="36" width="68" height="52" rx="18" fill="#7db8ff"/><circle cx="32" cy="58" r="3.6" fill="#17403d"/><circle cx="52" cy="58" r="3.6" fill="#17403d"/><path d="M32 69 Q42 78 52 69" fill="none" stroke="#17403d" stroke-width="3.6" stroke-linecap="round"/></svg><div><b>${shared() ? 'רק מי שהזמנתם רואה' : 'רק אתם רואים'}</b><p class="mut">${shared() ? 'משפחות אחרות לא רואות אתכם. מי שמנהל את מסד הנתונים של קופיף יכול טכנית לגשת לנתונים.' : 'הנתונים לא יוצאים מהמכשיר. אם מוחקים את נתוני הדפדפן, הם נמחקים.'}</p></div></div>
 ${S.hasCloud && !shared() ? '<button class="btn" data-a="signin">כניסה עם Google ושיתוף המשפחה</button>' : ''}
+<button class="card row" style="width:100%;text-align:start" data-a="notify"><span class="grow"><b>התראות בטלפון הזה</b><small class="mut" style="display:block">ב־50%, ב־90%, ובסוף שבוע עם חריגה</small></span><span class="tag ${notifyOn() ? 'ok' : 'none'}" style="margin:0">${notifyOn() ? 'פועלות' : 'כבויות'}</span></button>
 <details class="more"><summary>עוד</summary><div class="stack"><button class="btn soft" data-a="sharelink">שליחת קופיף למשפחה אחרת</button>${!S.standalone() ? '<button class="btn soft" data-a="install">הוספה למסך הבית</button>' : ''}<button class="btn soft" data-a="csv">הורדת כל ההוצאות</button>
 <div class="row">${shared() ? '<button class="link grow" data-a="signout">יציאה מהחשבון</button>' : ''}${shared() && f.owner !== D.user.uid ? '<button class="link bad" data-a="leave">עזיבת המשפחה</button>' : ''}${!shared() || f.owner === D.user.uid ? '<button class="link bad" data-a="wipe">מחיקת הכול</button>' : ''}</div></div></details><p class="mut" style="text-align:center">קופיף ${VERSION}</p></div>`;
 };
@@ -490,7 +504,12 @@ const A = {
       const a = toNum(f.get('amount')); if (!a) { toast('חסר סכום'); return false; } const done = v === 'all' || (!save && a >= g.target), had = bal()['goal:' + id] || 0;
       commit({ to: C.fundKey(who), amount: a, cat: g.name }, { src: 'manual', al: { [id]: -Math.min(had, a) }, goal: id, part: !done && !save });
       S.patchFam({ goals: D.fam.goals.map((y) => (y.id !== id ? y : done ? { ...y, done: true } : save ? y : { ...y, target: Math.round((y.target - a) * 100) / 100, paid: (y.paid || 0) + a })) }); toast(done ? K.yay : 'נרשם, ממשיכים'); }); },
-  close: (v) => { U.closing = v; U.cover = 'save'; go('close'); }, cover: (v) => { U.cover = v; render(); }, doclose: () => { const w = C.weekView(D.fam, D.txs, D.weeks, U.closing, today()), c = C.closing(w, U.cover); const b = bal(), al = {}; b.fund += c.net; for (const [k, n] of Object.entries(c.own)) b['fund:' + k] = (b['fund:' + k] || 0) + n; for (const who of [null, ...Object.keys(c.own)]) Object.assign(al, C.allot(D.fam, b, who, today())); S.setWeek(U.closing, { ...c, al, at: Date.now() }); { const all = c.net + Object.values(c.own).reduce((a, n) => a + n, 0); toast(all > 0 ? `${nis(Math.round(all))} נכנסו ליעדים` : 'השבוע נסגר'); } go('week'); },
+  notify: () => askNotify(), noask: () => { store('kofif.noask', true); render(); },
+  close: (v) => { U.closing = v; go('close'); },
+  cover: (v) => { const [id, k] = v.split('|'), start = U.closing, by = D.fam.cover?.start === start ? D.fam.cover.by || {} : {}; S.patchFam({ cover: { start, by: { ...by, [id]: k } } }); render(); },
+  doclose: () => { const { c, al: used, ready } = gaps(U.closing); if (!ready) return; const b = bal(), al = { ...used }; for (const [g, n] of Object.entries(used)) b['goal:' + g] = (b['goal:' + g] || 0) + n; b.fund += c.net; for (const [k, n] of Object.entries(c.own)) b['fund:' + k] = (b['fund:' + k] || 0) + n;
+    for (const who of [null, ...Object.keys(c.own)]) for (const [g, n] of Object.entries(C.allot(D.fam, b, who, today()))) al[g] = Math.round(((al[g] || 0) + n) * 100) / 100;
+    S.setWeek(U.closing, { ...c, al, at: Date.now() }); S.patchFam({ cover: null }); const all = c.net + Object.values(c.own).reduce((a, n) => a + n, 0); toast(all > 0 ? `${nis(Math.round(all))} נכנסו ליעדים` : 'השבוע נסגר'); const more = C.openWeeks(D.fam, { ...D.weeks, [U.closing]: c }, today()); if (more.length) return A.close(more[0]); go('week'); },
   me: (v) => S.setMe(v), addperson: (k) => dialog(`<h2>מי מצטרף?</h2><label><span>שם</span><input name="name" maxlength="20"></label><div class="row"><button class="btn grow" value="ok">הוספה</button><button class="btn soft" value="no">ביטול</button></div>`, (f) => { const n = f.get('name').trim(); if (!n) return false; S.patchFam({ people: [...D.fam.people, { id: C.uid(), name: n, kind: k, amount: 0 }] }); }),
   rmperson: (v) => { const p = member(v); if (D.txs.some((t) => t.to === 'person:' + v)) return toast('יש לו הוצאות רשומות, אז אי אפשר להסיר'); ask(`להסיר את ${esc(p.name)}?`, 'התקציב האישי, ההכנסות והמזונות שלו יוסרו מהחישוב.', 'הסרה', () => S.patchFam({ people: D.fam.people.filter((x) => x.id !== v), incomes: D.fam.incomes.filter((x) => x.who !== v), bills: D.fam.bills.filter((x) => x.who !== v) }), true); },
   invite: (v) => { const p = member(v); dialog(`<h2>מזמינים את ${esc(p.name)}</h2><p>בתור מה?</p><button class="btn" value="parent">הורה: רואה ומשנה הכול</button><button class="btn soft" value="child">ילד/ה: רואה הכול, רושם/ת את שלו</button><button class="btn soft" value="view">צפייה בלבד</button><button class="link" value="no" style="text-align:center">ביטול</button>`, (f, role) => { tryIt(async () => { const i = await S.invite(v, role); dialog(`<h2>ההזמנה מוכנה</h2><p>לשימוש חד־פעמי, ותקפה ל־48 שעות. שולחים רק ל${esc(p.name)}.</p><div class="card mint code">${i.code.slice(0, 5)} ${i.code.slice(5)}</div><button class="btn" value="send">שליחת קישור</button><button class="link" value="no" style="text-align:center">סגירה</button>`, () => { share(`הזמנה להצטרף לתקציב של ${D.fam.name} בקופיף`, i.url); }); }, 'לא הצלחתי ליצור הזמנה'); }); },
@@ -520,18 +539,42 @@ const keepCode = (c) => { try { if (c) sessionStorage.setItem('kofif.join', c); 
 function fromHash() {
   const h = location.hash.slice(1); if (!h) return; const [k, v] = [h.split('=')[0], decodeURIComponent(h.slice(h.indexOf('=') + 1))];
   if (k === 'join') { U.code = S.cleanCode(v); keepCode(U.code); history.replaceState(null, '', location.pathname + location.search); if (D.fam && shared()) toast('כבר יש לך משפחה. כדי להצטרף לאחרת צריך קודם לעזוב'); }
-  if (k === 'sms') { U.shared = v; history.replaceState(null, '', location.pathname + location.search); } if (k === 'quick') { U.screen = 'quick'; history.replaceState(null, '', location.pathname + location.search); }
+  if (k === 'sms') { U.shared = v; history.replaceState(null, '', location.pathname + location.search); } if (k === 'close') { U.asked = null; U.screen = 'week'; history.replaceState(null, '', location.pathname + location.search); if (D.fam) onData(); } if (k === 'quick') { U.screen = 'quick'; history.replaceState(null, '', location.pathname + location.search); }
 }
 let invTried = null;
+// ---- התראות ----
+// כל טלפון שומר רק על מי שמחובר בו. האחוזים נבדקים כשנרשמת הוצאה או כשמגיע עדכון, ותזכורת סוף השבוע נשלחת מהרקע (sw.js)
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch { /* בלי אחסון */ } return null; };
+const canNotify = () => 'Notification' in window, notifyOn = () => canNotify() && Notification.permission === 'granted' && store('kofif.notify') === true;
+async function notify(title, body, tag, go_) {
+  if (!notifyOn()) return; const o = { body, tag, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', lang: 'he', dir: 'rtl', data: { go: go_ } };
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.showNotification(title, o); else new Notification(title, o); } catch (e) { console.warn(e); }
+}
+async function askNotify() {
+  if (!canNotify()) return toast(/iPhone|iPad/.test(navigator.userAgent) ? 'באייפון: קודם מוסיפים את קופיף למסך הבית' : 'הדפדפן הזה לא תומך בהתראות');
+  if (notifyOn()) { store('kofif.notify', false); toast('ההתראות כבויות'); return render(); }
+  const ok = await Notification.requestPermission(); store('kofif.notify', ok === 'granted'); store('kofif.noask', true); render(); if (ok !== 'granted') return toast('ההתראות חסומות. אפשר לאשר בהגדרות הדפדפן');
+  background(); notify('ההתראות פועלות', 'נעדכן ב־50%, ב־90%, ובסוף שבוע עם חריגה.', 'kofif-on', 'week');
+}
+async function background() { try { const reg = await navigator.serviceWorker?.ready; if (reg?.periodicSync) await reg.periodicSync.register('kofif-week', { minInterval: 6 * 3600 * 1000 }); } catch { /* רק באפליקציה מותקנת באנדרואיד */ } }
+function watch() {
+  if (!D.fam || !D.me || (shared() && !D.synced)) return; const w = week(), r = w.rows.find((x) => x.id === D.me); if (!r) return;
+  const lvl = !(r.budget > 0) ? 0 : r.left < 0 ? 100 : r.spent >= r.budget * 0.9 ? 90 : r.spent >= r.budget * 0.5 ? 50 : 0, key = D.me + w.start, old = store('kofif.level') || {}, was = old.key === key ? old.lvl : 0;
+  if (lvl !== was || old.key !== key) store('kofif.level', { key, lvl });
+  if (lvl > was) { const left = nis(Math.max(0, Math.round(r.left))), days = w.daysLeft === 1 ? 'היום האחרון בשבוע' : `עוד ${w.daysLeft} ימים לסוף השבוע`, [t, b] = lvl === 100 ? [`חרגת ב־${nis(Math.round(-r.left))}`, 'בסוף השבוע תבחרו מאיפה להשלים.'] : [`הגעת ל־${Math.floor((r.spent / r.budget) * 100)}% מהתקציב השבועי`, `נשארו ${left}, ${days}.`]; notify(t, b, 'kofif-level', 'week'); setTimeout(() => toast(`${t}. ${lvl === 100 ? '' : 'נשארו ' + left}`), 900); }
+  // לתזכורת של סוף השבוע: רק הסכומים שצריך, נשמר במכשיר
+  const late = C.openWeeks(D.fam, D.weeks, today())[0] || w.start, v = late === w.start ? w : C.weekView(D.fam, D.txs, D.weeks, late, today()), over = (id) => Math.max(0, Math.round(-(v.rows.find((x) => x.id === id)?.left || 0)));
+  const state = JSON.stringify({ end: v.end, start: late, me: over(D.me), home: parent() ? over('home') : 0, parent: parent(), on: notifyOn() }); if (state !== watch.last && 'caches' in window) { watch.last = state; caches.open('state').then((c) => c.put('kofif-week', new Response(state))).catch(() => {}); }
+}
 function onData() {
   if (D.error) toast(D.error); if (!D.ready) return; if (D.fam) C.splitTransit(D.fam);
   if (D.fam && U.shared && D.synced !== false) { const t = U.shared; U.shared = null; U.screen = 'inbox'; if (!readSms(t)) toast('לא מצאתי חיוב חדש בהודעה'); }
   if (D.user && !D.fam && U.code && invTried !== U.code) { invTried = U.code; A.lookup(); }
   const copy = D.user && !D.fam && !offered && S.hasCloud && !U.code && S.localCopy();
   if (copy?.fam) { offered = true; ask('להעביר את התקציב מהמכשיר?', `כבר התחלתם תקציב במכשיר הזה (${esc(copy.fam.name)}). אפשר להמשיך איתו בחשבון המשותף.`, 'העברה', () => { tryIt(async () => { await S.createCloud(copy.fam, copy.me, copy); S.wipeLocal(); }, 'ההעברה לא הצליחה'); }); }
-  upkeep(); syncDeposit(); later();
+  upkeep(); syncDeposit(); later(); watch(); if (D.fam && parent() && D.synced !== false && U.asked !== C.weekOf(today())) { const late = C.openWeeks(D.fam, D.weeks, today()); if (late.length && U.screen === 'week' && !$('#dlg').open) { U.asked = C.weekOf(today()); A.close(late[0]); } }
 }
-let day = today(); const newDay = () => { if (!document.hidden && day !== today()) { day = today(); onData(); } }; document.addEventListener('visibilitychange', newDay); setInterval(newDay, 60000);
+let day = today(); const newDay = () => { if (!document.hidden && day !== today()) { day = today(); onData(); } }; document.addEventListener('visibilitychange', newDay); setInterval(newDay, 60000); navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.go) { location.hash = e.data.go; fromHash(); } }); if (notifyOn()) background();
 try { U.code = sessionStorage.getItem('kofif.join') || ''; } catch { /* בלי אחסון */ }
 fromHash(); addEventListener('hashchange', () => { fromHash(); onData(); });
 if ('serviceWorker' in navigator && location.protocol !== 'file:') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js').then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(console.error); navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('קופיף התעדכן. הגרסה החדשה תופיע בפתיחה הבאה'); }); }

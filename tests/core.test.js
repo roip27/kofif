@@ -28,6 +28,10 @@ test('חלק מהחיסכון האישי למשפחה', () => {
   const f = fam(), tx = [out('shared:super', 1120), out('person:a', 545), out('person:b', 310), out('person:c', 60)]; f.people[1].give = 25; f.people[0].give = 50;
   const q = C.closing(C.weekView(f, tx, {}, '2027-01-03', '2027-01-10'), 'save'); assert.deepEqual([q.net, q.own], [327.5, { a: -45, b: 142.5, c: 40 }]); assert.equal(q.net + q.own.a + q.own.b + q.own.c, 465);
 });
+test('כל מי שחרג משלים ממקור אחר', () => {
+  const f = fam(), tx = [out('shared:super', 1500), out('person:a', 545), out('person:b', 520)], v = C.weekView(f, tx, {}, '2027-01-03', '2027-01-10'), q = C.closing(v, { home: 0, a: 45, b: 5 });
+  assert.deepEqual([q.net, q.own, q.carry], [0, { a: -45, b: -5, c: 100 }, { home: 100, b: 15 }]); const n = C.weekView(f, tx, { '2027-01-03': q }, '2027-01-10', '2027-01-10').rows; assert.deepEqual(n.map((x) => x.budget), [1300, 500, 485, 100]);
+});
 test('שינוי תקציב לא משנה שבוע סגור', () => { const f = fam(), c = C.closing(C.weekView(f, [], {}, '2027-01-03', '2027-01-10'), 'save'); f.people[0].amount = 900; assert.equal(C.weekView(f, [], { '2027-01-03': c }, '2027-01-03', '2027-01-10').rows[1].budget, 500); });
 test('קופות', () => {
   const f = fam(), deps = C.missingDeposits(f, [], '2027-02-10'); assert.deepEqual(deps.map((d) => d.id), ['dep-2027-01', 'dep-2027-02']); assert.equal(deps[0].date, '2027-01-03');

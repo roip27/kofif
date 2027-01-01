@@ -80,17 +80,19 @@ export function keep(view) {
   return Object.fromEntries(lines.map((l) => [l.id, Math.floor((l.budget - l.spent) * part * 100) / 100]).filter(([, n]) => n > 0));
 }
 
-// סגירת שבוע. cover: 'save' מכסה חריגה ממה שנחסך, 'next' מהתקציב של השבוע הבא
+// סגירת שבוע. cover: כמה מהחריגה של כל אחד מושלם מהיעדים שלו, { מזהה: סכום }. השאר יורד מהתקציב שלו בשבוע הבא.
+// 'save' ו-'next' הם הכול מהיעדים או הכול משבוע הבא
 export function closing(view, cover) {
   const roll = keep(view), under = r2(sum(view.rows, (x) => Math.max(0, x.left)) - sum(Object.values(roll), (x) => x)), over = r2(sum(view.rows, (x) => Math.max(0, -x.left)));
   const carry = {};
-  if (cover === 'next') for (const x of view.rows) if (x.left < 0) carry[x.id] = -x.left;
+  const take = (x) => (cover === 'save' ? -x.left : cover && typeof cover === 'object' ? Math.min(-x.left, Math.max(0, cover[x.id] || 0)) : cover === 'next' ? 0 : -x.left);
+  for (const x of view.rows) if (x.left < 0 && -x.left - take(x) > 0.001) carry[x.id] = r2(-x.left - take(x));
   // מה שנשאר לבית הולך ליעדי המשפחה, ומה שנשאר לאדם הולך ליעדים שלו. חריגה יורדת מאותה קופה
-  const to = (x) => (x.left < 0 ? (cover === 'next' ? 0 : x.left) : x.id === 'home' ? x.left - sum(Object.values(roll), (n) => n) : x.left);
+  const to = (x) => (x.left < 0 ? -take(x) || 0 : x.id === 'home' ? x.left - sum(Object.values(roll), (n) => n) : x.left);
   // give: איזה אחוז ממה שאדם חסך הולך ליעדי המשפחה. חריגה נשארת כולה אצלו
   const people = view.rows.filter((x) => x.id !== 'home').map((x) => { const n = to(x), g = n > 0 ? r2((n * (x.give || 0)) / 100) : 0; return [x.id, r2(n - g), g]; });
   const own = Object.fromEntries(people.map(([id, n]) => [id, n])), net = r2(to(view.rows.find((x) => x.id === 'home')) + sum(people, (x) => x[2]));
-  return { under, over, net, own, carry, roll, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
+  return { under, over, net, own, carry, roll, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? (typeof cover === 'object' ? 'each' : cover) : null };
 }
 
 export function openWeeks(f, weeks, today) {

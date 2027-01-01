@@ -75,6 +75,14 @@ try:
     say('חשמל 1100');a('save');tick();assert g.locator('#dlg[open]').count()==1;snap('09a-upd');assert 'הכסף הפנוי לשבוע ירד' in g.inner_text('#dlg');g.click('#dlg [value=ok]');tick();assert B()[:2]==[1100,1];a('undo');assert B()[1]==0
     say('חשמל 900');a('save');tick();g.click('#dlg [value=no]');assert B()[0]==1100;a('undo');g.evaluate("v=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.bills.find(b=>b.name=='חשמל').amount=v;localStorage[k]=JSON.stringify(d)}",b0[0]);g.reload();tick();assert B()[0]==b0[0] and B()[2]==b0[2]
     a('go','budget');a('acc','home');snap('09b-est');g.locator('[data-a=est]').nth(1).click();tick();assert g.locator('[data-a=est]').nth(1).inner_text()=='מדויק';g.locator('[data-a=est]').nth(1).click();tick();a('acc','home')
+    g.evaluate("()=>{window.NN=[];window.Notification=class{constructor(t,o){NN.push(t+' | '+o.body)}static permission='default';static requestPermission(){Notification.permission='granted';return Promise.resolve('granted')}}}")
+    a('go','week');assert 'התראות לטלפון הזה' in g.inner_text('main');snap('11a-ask');a('notify');g.wait_for_timeout(200);tick();NT=lambda:g.evaluate("NN");assert len(NT())==1,NT()
+    def nx(x): say(x);a('save');g.wait_for_timeout(150)
+    k1=g.evaluate("localStorage['kofif.v1']")
+    nx('קפה 200');assert len(NT())==1;nx('קפה 60');assert '52%' in NT()[-1] and '240 ₪' in NT()[-1],NT();nx('קפה 10');assert len(NT())==2;nx('קפה 190');assert '92%' in NT()[-1] and len(NT())==3;nx('קפה 90');assert 'חרגת ב־50 ₪' in NT()[-1] and len(NT())==4,NT()
+    ST=g.evaluate("caches.open('state').then(c=>c.match('kofif-week')).then(r=>r.json())");assert ST['me']==50 and ST['on'] and ST['end']=='2027-01-09',ST
+    a('go','family');assert 'פועלות' in g.inner_text('main');a('notify');g.wait_for_timeout(50);assert 'כבויות' in g.inner_text('main')
+    g.evaluate("v=>{localStorage['kofif.v1']=v;localStorage.removeItem('kofif.level')}",k1);g.reload();tick()
     say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
     a('undo');a('go','week');assert '500 ₪' in g.inner_text('.grid2');say('קפה 545');g.keyboard.press('Enter');tick()
     say('סופר 412');a('save');say('תיקון מזגן 350');a('save');assert '200 ₪ בקופה' in g.inner_text('#result')
@@ -91,10 +99,14 @@ try:
     a('goal','');g.fill('#dlg [name=name]','חופשת קיץ');g.fill('#dlg [name=target]','1000');g.click('#dlg [value=save]');tick()
     k0=g.evaluate("localStorage['kofif.v1']");g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.start='2027-01-01';localStorage[k]=JSON.stringify(d)}");g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-01T18:00:00+02:00'));g.reload();tick();a('go','week');snap('09z-part');assert 'השבוע הראשון חלקי' in g.inner_text('main') and '3.1' in g.inner_text('.card.sky') and '143 ₪' in g.inner_text('.grid2'),g.inner_text('main')
     g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-03T12:00:00+02:00'));g.evaluate("v=>{localStorage['kofif.v1']=v}",k0);g.reload();tick()
-    a('go','week');snap('09-week');assert 'חלקי' not in g.inner_text('main');assert 'חריגה 45 ₪' in g.inner_text('main')
+    a('go','week');snap('09-week');assert 'חלקי' not in g.inner_text('main');assert 'חריגה של' in g.inner_text('main') and '45 ₪' in g.inner_text('.grid2')
     a('person','home');snap('10-person');a('go','week');a('go','history');snap('11-history');g.locator('[data-a=edit]').first.click();snap('12-edit');g.click('#dlg [value=no]')
     g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-10T09:00:00+02:00'));g.clock.run_for(61000);a('go','week');snap('13-late')
-    g.locator('[data-a=close]').click();tick();a('cover','next');snap('14-close');net=g.inner_text('.card.sun').replace('\n',' ');a('doclose');assert '455 ₪' in g.inner_text('.grid2'),g.inner_text('.grid2');print('net',net)
+    KK=g.evaluate("localStorage['kofif.v1']");PP=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people.map(p=>p.id)")
+    g.evaluate("id=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.goals.push({id:'gg',name:'גיטרה',target:900,who:id},{id:'hh',name:'נעליים',target:300,who:id});d.txs.z1={id:'z1',kind:'in',to:'fund:'+id,amount:50,date:'2027-01-05',al:{gg:30,hh:20},by:'local'};if(Array.isArray(d.txs))throw 1;localStorage[k]=JSON.stringify(d)}",PP[0]);g.reload();tick();assert 'איך היה השבוע' in g.inner_text('main');assert g.locator('[data-a=doclose]').is_disabled();snap('14a-ask')
+    a('cover',PP[0]+'|gg');assert 'את השאר, 15 ₪, נוריד מהשבוע הבא' in g.inner_text('main') and g.locator('[data-a=doclose]').is_enabled();snap('14b-pick');a('doclose');WW=g.evaluate("JSON.parse(localStorage['kofif.v1']).weeks['2027-01-03']");assert WW['carry']=={PP[0]:15} and WW['own'][PP[0]]==-30 and WW['al']['gg']==-30,WW
+    a('go','pots');a('gtab',PP[0]);assert '0 ₪ מתוך 900 ₪' in g.inner_text('main') and '20 ₪ מתוך 300 ₪' in g.inner_text('main');g.evaluate("v=>{localStorage['kofif.v1']=v}",KK);g.reload();tick()
+    assert 'יורד מהשבוע הבא' in g.inner_text('main') and g.locator('[data-a=doclose]').is_enabled();snap('14-close');net=g.inner_text('.card.sun').replace('\n',' ');a('doclose');assert '455 ₪' in g.inner_text('.grid2'),g.inner_text('.grid2');print('net',net)
     a('go','pots');snap('15-pots2');P2=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people.map(p=>p.id)");a('gtab',P2[1]);assert 'היעדים של אמא' in g.inner_text('main');a('goal','');assert g.input_value('#dlg [name=who]')==P2[1];g.fill('#dlg [name=name]','אוזניות');g.fill('#dlg [name=target]','600');g.click('#dlg [value=save]');tick();assert 'אוזניות' in g.inner_text('main') and 'חופשת קיץ' not in g.inner_text('main')
     G=lambda:{x['name']:x.get('pct') for x in g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.goals")}
     g.evaluate("()=>{const e=document.querySelector('[data-share]');e.value=25;for(const k of ['input','change'])e.dispatchEvent(new Event(k,{bubbles:true}))}");tick();assert '75 לאמא, 25 למשפחה' in g.inner_text('main')
