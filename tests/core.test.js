@@ -50,6 +50,12 @@ test('משפטים', () => {
   f.bills.push({ id: 'q', group: 'kids', name: 'שיעורים פרטיים', amount: 400, freq: 1, due: '' }); assert.equal(u('שיעורים פרטיים 150')[1], 'bills'); assert.equal(u('משחק שולחן 50')[1], 'shared:kids');
   f.learn.גרביים = { to: 'person:c', cat: 'גרביים' }; assert.equal(P.understand('גרביים 30', f, 'a').to, 'person:c'); assert.equal(P.understand('constructor 5', f, 'a').to, 'person:a');
 });
+test('מזונות', () => {
+  const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
+  assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
+  f.bills.push({ id: 'x', group: 'kids', name: 'מזונות, ' + a.name, who: a.id, amount: 2500, freq: 1 }); assert.deepEqual(u('שילמתי מזונות 2500'), ['bills', 'x', true, 2500]);
+  f.bills.push({ id: 'y', group: 'kids', name: 'מזונות, ' + b.name, who: b.id, amount: 1800, freq: 1 }); assert.deepEqual(u('מזונות 1800', b.id), ['bills', 'y', true, 1800]); assert.equal(u(`מזונות ${b.name} 1800`)[1], 'y'); assert.equal(u('קיבלתי מזונות 900')[2], false);
+});
 test('כמה רכבים', () => {
   const f = fam(), old = f.bills.filter((b) => b.group === 'car'); f.cars = [{ id: 'm', name: 'מאזדה' }, { id: 't', name: 'טויוטה' }]; old[0].car = 'm'; f.bills.push(...old.map((b) => ({ ...b, id: b.id + 't', car: 't' })));
   const u = (t) => { const r = P.understand(t, f, 'a'); return [r.cat, r.sure]; };

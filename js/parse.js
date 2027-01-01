@@ -69,6 +69,8 @@ export function understand(text, fam, me, label) {
   const L = key && Object.hasOwn(fam.learn || {}, key) ? fam.learn[key] : null;
   if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
   for (const [name, list] of CAR) if (any(ts, list)) { const m = byCar(fam, ts, fam.bills.filter((x) => x.group === 'car' && name.test(x.name))); if (m) return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
+  // מזונות: לפי השם במשפט, אחרת של מי שמדווח
+  if (has(ts, 'מזונות')) { const all = fam.bills.filter((b) => b.name.includes('מזונות')), named = all.filter((b) => b.who && fam.people.some((p) => p.id === b.who && has(ts, p.name))), own = all.filter((b) => b.who === me), b = named[0] || own[0] || all[0]; return pick('bills', b ? b.name : 'מזונות', { billId: b ? b.id : null, sure: !!b && !has(ts, 'קיבלתי') && !has(ts, 'קיבלנו') && (all.length === 1 || named.length === 1 || (!named.length && own.length === 1)) }); }
   const fix = CATS[0]; if (any(ts, fix[2])) return pick('fix', fix[1]);
   // מתנה לילד שלנו היא פינוק של מי שקנה. מתנה לאירוע יורדת מקופת האירועים
   if (has(ts, 'מתנה') && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(mine, 'מתנה לילדים');
