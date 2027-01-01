@@ -44,6 +44,9 @@ test('משפטים', () => {
   assert.deepEqual(u('מתנה לחתונה 500'), [500, 'ev', null]); assert.deepEqual(u('שילמתי לחברת החשמל 1,240.50 ש"ח'), [1240.5, 'bills', 'חשמל']); assert.deepEqual(u('חשמלאי 400'), [400, 'fix', null]);
   assert.deepEqual(u('ביטוח רכב 3600'), [3600, 'bills', 'ביטוח רכב']); assert.deepEqual(u('תדלקתי ב-200'), [200, 'shared:car', null]); assert.deepEqual(u('קפה עשרים ושלוש שקל'), [23, 'person:a', null]);
   assert.deepEqual(u('2 קפה 32'), [32, 'person:a', null]); assert.deepEqual(u('משכנתא 5200'), [5200, 'bills', 'משכנתא או שכירות']); assert.equal(P.understand('גרביים 30', f, 'a').sure, false);
+  assert.deepEqual(u('צעצוע 60'), [60, 'shared:fun', null]); assert.deepEqual(u('סופר פארם 80'), [80, 'shared:super', null]); assert.deepEqual(u('אוטובוס 8'), [8, 'shared:car', null]); assert.deepEqual(u('מתנה ליום הולדת 120'), [120, 'ev', null]);
+  f.shared.push({ id: 'kids', name: 'ילדים', amount: 0 }, { id: 'health', name: 'בריאות', amount: 0 }); assert.deepEqual(u('לגו 60'), [60, 'shared:kids', null]); assert.deepEqual(u('סופר פארם 80'), [80, 'shared:health', null]); assert.deepEqual(u('סופר 80'), [80, 'shared:super', null]);
+  f.bills.push({ id: 'q', group: 'kids', name: 'שיעורים פרטיים', amount: 400, freq: 1, due: '' }); assert.equal(u('שיעורים פרטיים 150')[1], 'bills'); assert.equal(u('משחק שולחן 50')[1], 'shared:kids');
   f.learn.גרביים = { to: 'person:c', cat: 'גרביים' }; assert.equal(P.understand('גרביים 30', f, 'a').to, 'person:c'); assert.equal(P.understand('constructor 5', f, 'a').to, 'person:a');
 });
 test('הודעות חיוב', () => {
