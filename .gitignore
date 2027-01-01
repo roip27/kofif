@@ -1,2 +1,5 @@
 __pycache__/
 .push-state/
+*.idsig
+*.jks
+firebase.json

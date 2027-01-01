@@ -8,7 +8,7 @@ const CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const code = () => { const out = []; while (out.length < 10) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && out.length < 10) out.push(CODE[b % 31]); return out.join(''); };
 
 export const hasCloud = !!FIREBASE;
-export const D = { ready: false, mode: null, user: null, fam: null, txs: [], weeks: {}, secrets: {}, role: null, me: null, error: null };
+export const D = { ready: false, mode: null, user: null, fam: null, txs: [], weeks: {}, secrets: {}, role: null, me: null, error: null, drops: [], arrived: [] };
 let cb = () => {}, A, F, auth, db, stops = [], famStop = null;
 const emit = () => cb(D);
 
@@ -47,7 +47,23 @@ export const createLocal = (f, me) => local.create(f, me);
 export const wipeLocal = () => { localStorage.removeItem(KEY); };
 export const localCopy = () => load(KEY, null);
 
-function dropFam() { stops.forEach((s) => s()); stops = []; }
+function dropFam() { stops.forEach((s) => s()); stops = []; boxStop(); }
+// ---- חיובים מקורא ההודעות: לכל טלפון תיבה, והורה שפותח את קופיף מרוקן אותה לתקציב ----
+let boxes = {}, boxList = null; const boxStop = () => { boxList?.(); boxList = null; Object.values(boxes).forEach((b) => b.stop()); boxes = {}; D.drops = []; D.arrived = []; };
+const spill = () => { D.arrived = Object.values(boxes).flatMap((b) => b.list); emit(); };
+function watchBoxes(id) {
+  if (D.role !== 'parent') return; const quiet = (e) => console.warn('box', e.code);
+  boxList = F.onSnapshot(F.collection(db, 'families', id, 'drops'), (s) => {
+    D.drops = s.docs.map((d) => ({ key: d.id, ...d.data() })); const live = new Set(D.drops.map((d) => d.key));
+    for (const k of Object.keys(boxes)) if (!live.has(k)) { boxes[k].stop(); delete boxes[k]; }
+    for (const d of D.drops) if (!boxes[d.key]) { const b = { list: [], stop: () => {} }; boxes[d.key] = b; b.stop = F.onSnapshot(F.collection(db, 'families', id, 'drops', d.key, 'in'), (q) => { b.list = q.docs.map((x) => ({ ...x.data(), id: x.id, key: d.key, pid: d.pid })); spill(); }, quiet); }
+    spill();
+  }, quiet);
+}
+export async function openBox() { const key = [...crypto.getRandomValues(new Uint8Array(20))].map((x) => x.toString(16).padStart(2, '0')).join(''); await F.setDoc(sub('drops', key), { uid: D.user.uid, pid: D.me || '', at: Date.now() }); return key; }
+export const closeBox = (key) => F.deleteDoc(sub('drops', key));
+// רק מכשיר אחד רושם כל חיוב, גם כששני הורים פתוחים יחד
+export const claim = async (x) => { if (D.mode !== 'cloud') { const had = D.arrived.some((y) => y.id === x.id); D.arrived = D.arrived.filter((y) => y.id !== x.id); return had; } const r = F.doc(db, 'families', D.fam.id, 'drops', x.key, 'in', x.id); return F.runTransaction(db, async (t) => { if (!(await t.get(r)).exists()) return false; t.delete(r); return true; }); };
 function watchFam(id) {
   const from = D.fam.base?.date || '';
   // האזנה שנדחתה לא חוזרת לבד: מנסים שוב כל עוד אנחנו במשפחה הזו
@@ -57,6 +73,7 @@ function watchFam(id) {
     F.onSnapshot(F.collection(db, 'families', id, 'weeks'), (s) => { D.weeks = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); D.wkReady = true; settle(); }, bad),
     F.onSnapshot(F.collection(db, 'users', D.user.uid, 'secrets'), (s) => { D.secrets = Object.fromEntries(s.docs.map((d) => [d.id, d.data().text])); emit(); }, bad)
   ];
+  watchBoxes(id);
 }
 const settle = () => { D.synced = D.txReady && D.wkReady; emit(); };
 function watchUser(u) {

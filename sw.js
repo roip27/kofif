@@ -11,7 +11,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const lib = u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/');
   if (lib) return e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((n) => { if (n.ok) { const k = n.clone(); caches.open(C).then((c) => c.put(e.request, k)); } return n; })));
-  if (u.origin !== location.origin || !u.href.startsWith(registration.scope)) return;
+  if (u.origin !== location.origin || !u.href.startsWith(registration.scope) || u.pathname.endsWith('.apk')) return;
   const key = e.request.mode === 'navigate' ? new URL('./', registration.scope).href : e.request;
   e.respondWith(fetch(e.request.mode === 'navigate' ? e.request : new Request(e.request, { cache: 'no-cache' })).then((n) => { if (n.ok) { const k = n.clone(); caches.open(C).then((c) => c.put(key, k)); } return n; }).catch(() => caches.match(key).then((r) => r || Response.error())));
 });
