@@ -17,6 +17,7 @@ try:
     snap=lambda n:(g.clock.run_for(4000),g.evaluate("()=>document.fonts.ready"),g.screenshot(path=shots+n+'.png',full_page=True),over(g,n))
     tick=lambda:g.clock.run_for(60)
     a=lambda act,v=None:(g.locator(f'[data-a="{act}"]'+(f'[data-v="{v}"]' if v is not None else '')).first.click(),tick())
+    g.add_init_script("if(!localStorage['kofif.look'])localStorage['kofif.look']='\"classic\"'")
     g.goto('http://localhost:8765/?');tick();g.wait_for_selector('#fname')
     g.fill('#fname','כהן <b>');g.fill('#p0','אבא');a('addsetup');g.fill('#p1','אמא');a('addsetup');g.fill('#p2','הילדה');snap('01-start');a('create')
     assert 'משכורת אבא' in g.inner_text('main') and 'משכורת אמא' in g.inner_text('main') and 'משכורת הילדה' not in g.inner_text('main')
@@ -100,6 +101,9 @@ try:
     a('goal','');g.fill('#dlg [name=name]','חופשת קיץ');g.fill('#dlg [name=target]','1000');g.click('#dlg [value=save]');tick()
     k0=g.evaluate("localStorage['kofif.v1']");g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.start='2027-01-01';localStorage[k]=JSON.stringify(d)}");g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-01T18:00:00+02:00'));g.reload();tick();a('go','week');snap('09z-part');assert 'השבוע הראשון חלקי' in g.inner_text('main') and '3.1' in g.inner_text('.card.sky') and '143 ₪' in g.inner_text('.grid2'),g.inner_text('main')
     g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-03T12:00:00+02:00'));g.evaluate("v=>{localStorage['kofif.v1']=v}",k0);g.reload();tick()
+    a('go','family');a('look');assert g.locator('.limb').count()==4 and 'נגמר, ויש חריגה' in g.inner_text('.tree') and '988 ₪' in g.inner_text('.tree');snap('20-tree');T0=g.evaluate("localStorage['kofif.v1']");g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-06T12:00:00+02:00'));g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]),p=d.fam.people;let n=0;for(const t of Object.values(d.txs))if(t.to=='person:'+p[0].id)t.amount=n++?1:290;d.txs.q1={id:'q1',kind:'out',to:'person:'+p[1].id,amount:100,date:'2027-01-04',text:'x',cat:'x',by:'local'};d.txs.q2={...d.txs.q1,id:'q2',to:'person:'+p[2].id,amount:47};localStorage[k]=JSON.stringify(d)}");g.reload();tick();snap('20b-tree')
+    for W in (320,1280): g.set_viewport_size({'width':W,'height':800});snap(f'20c-{W}')
+    g.set_viewport_size({'width':390,'height':844});g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-03T12:00:00+02:00'));g.evaluate("v=>{localStorage['kofif.v1']=v}",T0);g.reload();tick();a('go','family');a('look');assert g.locator('.hero').count()==1
     a('go','week');snap('09-week');assert 'חלקי' not in g.inner_text('main');assert 'חריגה של' in g.inner_text('main') and '45 ₪' in g.inner_text('.grid2')
     a('person','home');snap('10-person');a('go','week');a('go','history');snap('11-history');g.locator('[data-a=edit]').first.click();snap('12-edit');g.click('#dlg [value=no]')
     g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-10T09:00:00+02:00'));g.clock.run_for(61000);a('go','week');snap('13-late')

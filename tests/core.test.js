@@ -120,6 +120,11 @@ test('פנסיה לעוזרת היא חשבון שנתי', () => {
   assert.deepEqual(u('פנסיה לעוזרת 1500'), ['bills', null, false]); f.bills.push({ id: 'pn', group: 'home', name: 'פנסיה לעוזרת', amount: 1500, freq: 12, due: '' }); assert.deepEqual(u('שילמתי פנסיה לעוזרת 1500'), ['bills', 'pn', true]); assert.deepEqual(u('עוזרת 180'), ['shared:clean', null, true].map((x, i) => (i === 1 ? undefined : x)));
   f.shared.pop(); assert.notEqual(u('עוזרת 180')[1], 'pn');
 });
+test('עץ הבננות: עד איזה יום מספיק', async () => {
+  const { bananas } = await import('../js/tree.js'), w = { start: '2027-01-03' }, go = (left, budget, day, start = '2027-01-01') => { const t = bananas({ left, budget }, w, start, day); return [t.state, t.say, t.list.map((x) => (x.k === 'off' ? '-' : x.v > 0.98 ? (x.k === 'saved' ? 'S' : 'F') : x.v > 0.02 ? 'h' : '.')).join('')]; };
+  assert.deepEqual(go(700, 700, '2027-01-03'), ['good', 'מספיק עד סוף השבוע', 'FFFFFFF']); assert.deepEqual(go(300, 700, '2027-01-06'), ['fast', 'מספיק עד יום שישי', '...FFF.']); assert.deepEqual(go(600, 700, '2027-01-06'), ['good', 'מספיק, ונחסכו יומיים', '.SSFFFF']); assert.deepEqual(go(-20, 700, '2027-01-06'), ['over', 'נגמר, ויש חריגה', '.......']); assert.deepEqual(go(50, 700, '2027-01-06'), ['fast', 'מספיק עד יום רביעי, היום', '...h...']); assert.deepEqual(go(0, 0, '2027-01-06')[0], 'none');
+  assert.deepEqual(go(200, 200, '2027-01-08', '2027-01-08'), ['good', 'מספיק עד סוף השבוע', '-----FF']);
+});
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);

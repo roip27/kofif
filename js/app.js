@@ -1,6 +1,7 @@
 import * as C from './core.js';
 import * as P from './parse.js';
 import * as S from './store.js';
+import { bananas, branch, crown } from './tree.js';
 import { scene, kindOf, scenesFor, pictures, loadPictures } from './scenes.js';
 import { VERSION } from './config.js';
 const { D } = S, $ = (q, r = document) => r.querySelector(q);
@@ -78,6 +79,13 @@ const faceMood = (r, w) => (r.left < 0 ? 'sad' : r.budget && r.left / r.budget <
 const txItem = (t) => { const mine = t.kind === 'out' && (parent() || t.by === myUid()); return `<button class="item" ${mine ? `data-a="edit" data-v="${esc(t.id)}"` : 'disabled style="opacity:1"'}><span class="dot" style="background:${destColor(t.to)}"></span><span class="grow">${esc(txName(t))}<small>${esc(destName(t.to, t.billId))}, ${when(t.date)}</small></span><span class="num">${t.kind === 'in' ? '+' : ''}${nis(t.amount)}</span></button>`; };
 const myUid = () => (shared() ? D.user?.uid : 'local');
 
+// המראה של "השבוע": עץ בננות, או הדמויות מקודם. נבחר לכל מכשיר
+const looks = () => (store('kofif.look') === 'classic' ? 'classic' : 'tree');
+const treeOf = (w) => {
+  const per = w.daysLeft ? Math.floor(Math.max(0, w.left) / w.daysLeft) : 0;
+  const row = (r) => { const t = bananas(r, w, D.fam.start, today()); return `<button class="limb ${t.state}" data-a="person" data-v="${esc(r.id)}"><span class="row">${face(r.id, 42, t.state === 'over' ? 'sad' : t.state === 'fast' ? 'flat' : 'happy')}<span class="grow"><b>${esc(r.name)}</b><small>${t.state === 'none' && parent() ? 'לוחצים כדי לקבוע תקציב' : t.say}</small></span><span class="sumz"><b>${r.left < 0 ? 'חריגה ' : ''}${nis(Math.abs(Math.round(r.left)))}</b><small>מתוך ${fmt.format(Math.round(r.budget))}</small></span></span>${branch(t, 'b' + String(r.id).replace(/[^\w]/g, ''))}</button>`; };
+  return `<div class="tree"><div class="trunk" aria-hidden="true"></div>${crown}<img class="ape" src="brand/mark.svg" alt=""><div class="top"><small>${w.left < 0 ? 'חרגנו יחד ב' : 'נשארו לכולנו'}</small><b>${nis(Math.abs(Math.round(w.left)))}</b><small class="gold">${!w.budget ? 'עוד לא חילקתם תקציב' : w.left < 0 ? 'בסוף השבוע בוחרים מאיפה להשלים' : w.daysLeft === 1 ? `אפשר עוד ${nis(per)} היום` : `אפשר ${nis(per)} ביום עד שבת`}</small></div>${w.rows.map(row).join('')}<div class="legend"><span><i style="background:#ffd34d"></i>יש כסף ליום הזה</span><span><i class="e"></i>אין</span><span><i style="background:#9be08c"></i>נחסך</span></div></div>`;
+};
 V.week = () => {
   const w = week(), late = C.openWeeks(D.fam, D.weeks, today()), m = C.monthly(D.fam);
   const rec = [...w.txs].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 3);
@@ -87,7 +95,7 @@ ${late.length && parent() && D.synced !== false ? `<button class="card sun row" 
 ${parent() && m.income && m.rest > 0 && (!m.given || D.fam.people.some((x) => !x.amount)) ? `<div class="card sun row"><div class="grow"><b>${nis(m.rest)} בשבוע מחכים לחלוקה</b><p class="mut">קובעים כמה לכל אחד וכמה לבית</p></div><button class="btn sm" data-a="go" data-v="split">מחלקים</button></div>` : ''}
 ${C.factor(D.fam, w.start) < 1 && w.budget > 0 ? `<div class="card sky"><b>השבוע הראשון חלקי</b><p class="mut">התחלתם באמצע השבוע, אז התקציב חושב רק לימים שנשארו בו. ביום ראשון, ${short(C.addDays(w.start, 7))}, מתחיל שבוע מלא.</p></div>` : ''}
 ${canNotify() && D.me && Notification.permission !== 'denied' && !notifyOn() && !store('kofif.noask') && m.given ? '<div class="card row"><div class="grow"><b>התראות לטלפון הזה?</b><p class="mut">ב־50%, ב־90%, ובסוף שבוע עם חריגה</p></div><button class="btn sm" data-a="notify">להפעיל</button><button class="x" data-a="noask" aria-label="לא עכשיו">×</button></div>' : ''}
-<div class="wide2 stack">${gaugeOf(w)}<div><div class="grid2">${w.rows.map((r) => miniOf(r, w)).join('')}</div></div>
+<div class="wide2 stack">${looks() === 'tree' ? treeOf(w) : `${gaugeOf(w)}<div><div class="grid2">${w.rows.map((r) => miniOf(r, w)).join('')}</div></div>`}
 <div class="card full"><div class="row"><h2 class="grow">הוצאות אחרונות</h2><button class="link" data-a="go" data-v="history">הכול</button></div>${rec.length ? rec.map(txItem).join('') : '<p class="mut">שבוע נקי. לוחצים על הפלוס כדי לרשום.</p>'}</div></div>
 </div>`;
 };
@@ -362,6 +370,7 @@ ${p && f.people.length < 12 ? '<div class="row"><button class="btn soft grow" da
 <div class="card sky row"><svg aria-hidden="true" width="70" height="78" viewBox="0 0 84 92" style="flex:none"><path d="M24 40 V26 a18 18 0 0 1 36 0 V40" fill="none" stroke="#569be8" stroke-width="9"/><rect x="8" y="36" width="68" height="52" rx="18" fill="#7db8ff"/><circle cx="32" cy="58" r="3.6" fill="#17403d"/><circle cx="52" cy="58" r="3.6" fill="#17403d"/><path d="M32 69 Q42 78 52 69" fill="none" stroke="#17403d" stroke-width="3.6" stroke-linecap="round"/></svg><div><b>${shared() ? 'רק מי שהזמנתם רואה' : 'רק אתם רואים'}</b><p class="mut">${shared() ? 'משפחות אחרות לא רואות אתכם. מי שמנהל את מסד הנתונים של קופיף יכול טכנית לגשת לנתונים.' : 'הנתונים לא יוצאים מהמכשיר. אם מוחקים את נתוני הדפדפן, הם נמחקים.'}</p></div></div>
 ${S.hasCloud && !shared() ? '<button class="btn" data-a="signin">כניסה עם Google ושיתוף המשפחה</button>' : ''}
 <button class="card row" style="width:100%;text-align:start" data-a="notify"><span class="grow"><b>התראות בטלפון הזה</b><small class="mut" style="display:block">ב־50%, ב־90%, ובסוף שבוע עם חריגה</small></span><span class="tag ${notifyOn() ? 'ok' : 'none'}" style="margin:0">${notifyOn() ? 'פועלות' : 'כבויות'}</span></button>
+<button class="card row" style="width:100%;text-align:start" data-a="look"><span class="grow"><b>המראה של ״השבוע״</b><small class="mut" style="display:block">לחיצה מחליפה, רק במכשיר הזה</small></span><span class="tag ok" style="margin:0">${looks() === 'tree' ? 'עץ בננות' : 'דמויות'}</span></button>
 <details class="more"><summary>עוד</summary><div class="stack"><button class="btn soft" data-a="sharelink">שליחת קופיף למשפחה אחרת</button>${!S.standalone() ? '<button class="btn soft" data-a="install">הוספה למסך הבית</button>' : ''}<button class="btn soft" data-a="csv">הורדת כל ההוצאות</button>
 <div class="row">${shared() ? '<button class="link grow" data-a="signout">יציאה מהחשבון</button>' : ''}${shared() && f.owner !== D.user.uid ? '<button class="link bad" data-a="leave">עזיבת המשפחה</button>' : ''}${!shared() || f.owner === D.user.uid ? '<button class="link bad" data-a="wipe">מחיקת הכול</button>' : ''}</div></div></details><p class="mut" style="text-align:center">קופיף ${VERSION}</p></div>`;
 };
@@ -511,6 +520,7 @@ const A = {
       const a = toNum(f.get('amount')); if (!a) { toast('חסר סכום'); return false; } const done = v === 'all' || (!save && a >= g.target), had = bal()['goal:' + id] || 0;
       commit({ to: C.fundKey(who), amount: a, cat: g.name }, { src: 'manual', al: { [id]: -Math.min(had, a) }, goal: id, part: !done && !save });
       S.patchFam({ goals: D.fam.goals.map((y) => (y.id !== id ? y : done ? { ...y, done: true } : save ? y : { ...y, target: Math.round((y.target - a) * 100) / 100, paid: (y.paid || 0) + a })) }); toast(done ? K.yay : 'נרשם, ממשיכים'); }); },
+  look: () => { store('kofif.look', looks() === 'tree' ? 'classic' : 'tree'); go('week'); toast(looks() === 'tree' ? 'עברנו לעץ הבננות' : 'חזרנו לדמויות'); },
   notify: () => askNotify(), noask: () => { store('kofif.noask', true); render(); },
   close: (v) => { U.closing = v; go('close'); },
   cover: (v) => { const [id, k] = v.split('|'), start = U.closing, by = D.fam.cover?.start === start ? D.fam.cover.by || {} : {}; S.patchFam({ cover: { start, by: { ...by, [id]: k } } }); render(); },
