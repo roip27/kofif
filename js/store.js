@@ -50,7 +50,8 @@ export const localCopy = () => load(KEY, null);
 function dropFam() { stops.forEach((s) => s()); stops = []; }
 function watchFam(id) {
   const from = D.fam.base?.date || '';
-  const bad = (e) => { if (e.code !== 'permission-denied') fail(e); };
+  // האזנה שנדחתה לא חוזרת לבד: מנסים שוב כל עוד אנחנו במשפחה הזו
+  const bad = (e) => { if (e.code !== 'permission-denied') return fail(e); setTimeout(() => { if (D.mode === 'cloud' && D.fam?.id === id) { dropFam(); watchFam(id); } }, 3000); };
   stops = [
     F.onSnapshot(F.query(F.collection(db, 'families', id, 'tx'), F.where('date', '>=', from)), (s) => { D.txs = s.docs.map((d) => d.data()); D.txReady = true; settle(); }, bad),
     F.onSnapshot(F.collection(db, 'families', id, 'weeks'), (s) => { D.weeks = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); D.wkReady = true; settle(); }, bad),
@@ -60,8 +61,10 @@ function watchFam(id) {
 const settle = () => { D.synced = D.txReady && D.wkReady; emit(); };
 function watchUser(u) {
   famStop?.(); dropFam(); let cur = null, base = null;
-  famStop = F.onSnapshot(F.query(F.collection(db, 'families'), F.where('members', 'array-contains', u.uid)), (s) => {
+  famStop = F.onSnapshot(F.query(F.collection(db, 'families'), F.where('members', 'array-contains', u.uid)), { includeMetadataChanges: true }, (s) => {
     const d = s.docs[0];
+    // עד שהשרת אישר את הפתיחה או את ההצטרפות, הוא ידחה כל קריאה
+    if (d && d.id !== cur && d.metadata.hasPendingWrites) return;
     if (!d) { if (s.metadata.fromCache && !D.fam) return; if (cur) { dropFam(); cur = null; } Object.assign(D, { mode: 'cloud', fam: null, txs: [], weeks: {}, role: null, me: null, ready: true, synced: false }); return emit(); }
     const f = { ...d.data(), id: d.id }; Object.assign(D, { mode: 'cloud', fam: f, role: f.roles[u.uid], me: f.links[u.uid] || null, ready: true });
     const b = f.base?.date || '';
@@ -114,7 +117,12 @@ export function signIn() {
   const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
   return A.signInWithPopup(auth, p).catch((e) => { if (GOOGLE_CLIENT && e.code === 'auth/popup-blocked') return leave(); throw e; });
 }
-export const signOut = () => A.signOut(auth);
+export async function signOut() {
+  await Promise.race([F.waitForPendingWrites(db), new Promise((r) => setTimeout(r, 4000))]); // קודם שולחים מה שעוד לא נשלח
+  famStop?.(); famStop = null; dropFam(); await A.signOut(auth);
+  try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { console.warn(e); } // שלא יישארו נתונים במכשיר
+  location.reload();
+}
 
 // ---- משפחה משותפת ----
 export async function createCloud(f, me, copy) {
