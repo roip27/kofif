@@ -127,7 +127,7 @@ export function findDuplicate(t, txs) {
 export function newFamily({ name, people, today }) {
   const b = (group, n, freq = 1) => ({ id: uid(), group, name: n, amount: 0, freq, due: '' });
   return {
-    name, start: today, people, incomes: [{ id: uid(), name: 'משכורת', amount: 0 }],
+    name, start: today, people, incomes: people.filter((p) => p.kind === 'parent').map((p) => ({ id: uid(), who: p.id, name: 'משכורת', amount: 0 })),
     bills: [b('home', 'משכנתא או שכירות'), b('home', 'חשמל', 2), b('home', 'מים', 2), b('home', 'ארנונה', 12), b('home', 'גז', 2), b('media', 'אינטרנט'), b('media', 'טלוויזיה'), b('media', 'נטפליקס'), b('media', 'סלולר'),
       b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('ins', 'ביטוח רכב', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
     saving: 0, potM: { ev: 0, fix: 0 },

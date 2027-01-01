@@ -18,6 +18,11 @@ try:
     a=lambda act,v=None:(g.locator(f'[data-a="{act}"]'+(f'[data-v="{v}"]' if v is not None else '')).first.click(),tick())
     g.goto('http://localhost:8765/?');tick();g.wait_for_selector('#fname')
     g.fill('#fname','כהן <b>');g.fill('#p0','אבא');a('addsetup');g.fill('#p1','אמא');a('addsetup');g.fill('#p2','הילדה');snap('01-start');a('create')
+    assert 'משכורת אבא' in g.inner_text('main') and 'משכורת אמא' in g.inner_text('main') and 'משכורת הילדה' not in g.inner_text('main')
+    a('incwhat','');snap('02a-incwhat');g.click('#dlg [value="is:קצבת ילדים"]');tick();assert g.locator('[data-c="incomes.2.name"]').input_value()=='קצבת ילדים'
+    # שורה ישנה בלי שיוך
+    g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.incomes=[{id:'old',name:'משכורת',amount:5}];localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','budget');a('acc','inc');a('incwhat','old');g.locator('#dlg [value^="who:"]').nth(1).click();tick();assert 'משכורת אמא' in g.inner_text('main') and g.locator('[data-c="incomes.0.amount"]').input_value()=='5'
+    a('incwhat','');g.locator('#dlg [value^="who:"]').first.click();tick();snap('02b-income');g.fill('[data-c="incomes.1.amount"]','0')
     g.fill('[data-c="incomes.0.amount"]','24000');a('acc','home');g.wait_for_selector('[data-c="bills.0.amount"]')
     for i,v in [(0,5200),(1,960),(2,320),(3,7440)]: g.fill(f'[data-c="bills.{i}.amount"]',str(v));g.keyboard.press('Enter');tick()
     g.fill('[data-c="bills.1.due"]','2027-01-10');g.keyboard.press('Tab');tick();snap('02-budget')
