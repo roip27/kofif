@@ -56,11 +56,18 @@ try:
     a('go','quick');g.fill('#qtext','עוזרת 3 שעות');tick();assert '180 ₪' in g.inner_text('#result');snap('03f-quick');g.fill('#qtext','');a('go','budget');a('go','split');setl('clean',0)
     a('line','');g.fill('#dlg [name=name]','ספרים');g.fill('#dlg [name=amount]','20');g.click('#dlg [value=save]');tick();assert 'ספרים' in g.inner_text('.hlist');g.click('.hline:has-text("ספרים")');g.click('#dlg [value=rm]');tick();assert 'ספרים' not in g.inner_text('.hlist')
     snap('03-split');a('go','week');snap('04-week0')
+    g.evaluate("()=>{window.SpeechRecognition=class{start(){window.R=this}stop(){this.onend()}abort(){}}}")
+    a('go','quick');a('mic');snap('07a-wait');assert 'פותח את המיקרופון' in g.inner_text('#live');g.evaluate("R.onaudiostart()");assert 'מאזין' in g.inner_text('#live');snap('07b-on')
+    res=lambda *t:g.evaluate("t=>R.onresult({results:t.map(x=>[{transcript:x}])})",list(t))
+    g.evaluate("R.onspeechstart()");res('אמא','אמא קנתה');assert g.inner_text('.heard')=='אמא קנתה';res('אמא','אמא קנתה','אמא קנתה קפה ב-16 שקל');snap('07c-hear');n=g.evaluate("JSON.parse(localStorage['kofif.v1']).txs.length");g.evaluate("document.querySelector('[data-a=mic]').click()");tick();snap('07d-heard')
+    assert g.input_value('#qtext')=='אמא קנתה קפה ב-16 שקל' and 'יורד מהתקציב של אמא' in g.inner_text('#result') and g.evaluate("JSON.parse(localStorage['kofif.v1']).txs.length")==n
+    a('dest','home');assert g.locator('[data-a=save]').is_disabled();snap('07e-home');a('dest','shared:health');assert 'בריאות' in g.inner_text('#result') and g.locator('[data-a=save]').is_enabled();a('dest','other');a('dest','ev');assert 'אירועים' in g.inner_text('#result')
+    a('mic');g.evaluate("R.onerror({error:'no-speech'});R.onend()");tick();assert 'לא שמעתי כלום' in g.inner_text('main');snap('07f-miss');a('mic');a('go','week');a('go','quick');assert g.locator('#live').count()==0
     def say(t): a('go','quick');g.fill('#qtext',t);tick()
     say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
     a('undo');a('go','week');assert '500 ₪' in g.inner_text('.grid2');say('קפה 545');g.keyboard.press('Enter');tick()
     say('סופר 412');a('save');say('תיקון מזגן 350');a('save');assert '200 ₪ בקופה' in g.inner_text('#result')
-    say('גרביים 30');assert 'לאן זה שייך' in g.inner_text('#result');pid=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people[2].id");a('dest','person:'+pid);a('save');say('גרביים 20');assert 'הילדה' in g.inner_text('#result b') and g.locator('[data-a=destmore]').count()==1
+    say('גרביים 30');assert 'לא בטוח של מי' in g.inner_text('#result');pid=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people[2].id");a('dest','person:'+pid);a('save');say('גרביים 20');assert 'יורד מהתקציב של הילדה' in g.inner_text('#result') and g.locator('.who[aria-pressed=true]').inner_text()=='הילדה'
     a('go','inbox');g.fill('#sms','בכרטיסך 1234 אושרה עסקה בסך 412.00 ש"ח בבית העסק שופרסל דיל בתאריך 03/01/2027\n\nחיוב 960 ש"ח לטובת חברת החשמל\n\nעסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור\n\nקוד אימות 5544 ש"ח');a('readsms');snap('07-inbox');assert g.locator('[data-a=iok]').count()==2 and g.locator('[data-a=same]').count()==1
     a('same','0');a('iok','0');a('iskip','0');a('go','pots');snap('08-pots');t=g.inner_text('main');assert '−' not in t
     d=g.evaluate("JSON.parse(localStorage['kofif.v1'])");assert d['fam']['bills'][1]['due']=='2027-03-01',d['fam']['bills'][1]
@@ -73,6 +80,7 @@ try:
     # עריכה בשבוע סגור נחסמת
     a('go','history') if g.locator('[data-v=history]').count() else (a('go','week'),a('go','history'));g.locator('[data-a=edit]').last.click();assert 'נסגר' in g.inner_text('#dlg');g.click('#dlg [value=no]')
     g.reload();tick();g.wait_for_selector('.gauge')
+    a('go','week');g.locator('[data-a=person]').nth(1).click();tick();snap('08a-person');a('pbudget');g.fill('#dlg [name=amount]','510');snap('08b-pb');g.click('#dlg [value=save]');tick();assert '510 ₪ בכל שבוע' in g.inner_text('main');a('pbudget');g.fill('#dlg [name=amount]','500');g.click('#dlg [value=save]');tick();a('go','budget');snap('08c-budget')
     a('go','week');a('person','home');snap('05a-home');assert g.inner_text('.hlist').count('תחבורה ציבורית')==1 and 'תחב״צ' not in g.inner_text('main');a('line','transit');snap('05c-line');g.fill('#dlg [name=amount]','60');g.check('#dlg [name=roll]');g.click('#dlg [value=save]');tick();snap('05d-home')
     a('line','transit');assert g.input_value('#dlg [name=amount]')=='60' and g.is_checked('#dlg [name=roll]');g.fill('#dlg [name=amount]','');g.click('#dlg [value=save]');tick()
     a('go','quick');g.fill('#qtext','קפה');ver[0]='next';g.clock.run_for(130000);assert g.input_value('#qtext')=='קפה' # לא באמצע הקלדה

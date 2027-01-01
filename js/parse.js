@@ -64,15 +64,22 @@ const CAR = [
   [/צמיג/, ['צמיגים', 'צמיג', 'פנצ׳ר', "פנצ'ר", 'פנצר']], [/טיפול/, ['מוסך', 'טיפול רכב', 'טיפול שנתי', 'טיפול 10000', 'תיקון רכב', 'צמיגים', 'צמיג', 'מצבר']],
   [/טסט|רישוי/, ['טסט', 'אגרת רישוי', 'רישיון רכב', 'משרד הרישוי']], [/חובה/, ['ביטוח חובה']], [/מקיף|צד ג|ביטוח רכב/, ['מקיף', 'צד ג', "צד ג'", 'צד ג׳', 'ביטוח רכב']]
 ];
-const STOP = new Set(['קניתי', 'קנינו', 'שילמתי', 'שילמנו', 'הוצאתי', 'הוצאנו', 'עלה', 'עלתה', 'לי', 'לנו', 'של', 'על', 'ב', 'את', 'עם', 'היום', 'אתמול', 'שקל', 'שקלים', 'ש"ח', 'ש״ח', 'שח', 'בשקל', 'עוד', 'גם', 'רק', 'סכום', 'בסך', 'nis', 'ils']);
+const STOP = new Set(['קנה', 'קנתה', 'שילם', 'שילמה', 'הוציא', 'הוציאה', 'מהתקציב', 'תקציב', 'קניתי', 'קנינו', 'שילמתי', 'שילמנו', 'הוצאתי', 'הוצאנו', 'עלה', 'עלתה', 'לי', 'לנו', 'של', 'על', 'ב', 'את', 'עם', 'היום', 'אתמול', 'שקל', 'שקלים', 'ש"ח', 'ש״ח', 'שח', 'בשקל', 'עוד', 'גם', 'רק', 'סכום', 'בסך', 'nis', 'ils']);
 export const keyOf = (text) => toks(text).filter((t) => !/\d/.test(t) && !STOP.has(t) && !(t in WORDS)).slice(0, 3).join(' ');
 
 import { billName, carOf } from './core.js';
+// "מעיין קנתה קפה": שם שנאמר לבד הוא מי ששילם. "לנגה" או "של נגה" הם רק עבור מי. זיהוי הדיבור כותב לפעמים מעין או נוגה
+const soft = (w) => w[0] + w.slice(1).replace(/[וי]/g, ''), sameName = (t, w) => t === w || (soft(w).length > 2 && soft(t) === soft(w));
+export function payer(text, fam) {
+  const ts = toks(text);
+  return fam.people.find((p) => { const ws = toks(p.name), i = ts.findIndex((t) => ws[0] && sameName(t, ws[0])); if (i < 0 || !ws.every((w) => ts.some((t) => sameName(t, w)))) return false;
+    const a = ts[i - 1], b = ts[i - 2]; return !['עבור', 'בשביל', 'עם'].includes(a) && !(a === 'של' && p.kind === 'child' && !/תקציב/.test(b || '')); }) || null;
+}
 // אותו חשבון בכמה רכבים: לפי שם הרכב במשפט. אם הוא לא נאמר, שואלים
 const byCar = (fam, ts, list) => { const named = list.filter((b) => { const c = carOf(fam, b); return c && has(ts, c.name); }), b = named[0] || list[0]; return b && { b, sure: list.length < 2 || named.length === 1 }; };
 // fam: התקציב. me: מזהה האדם שמדווח
 export function understand(text, fam, me, label) {
-  const ts = toks(label || text), key = keyOf(label || text), mine = 'person:' + me;
+  const ts = toks(label || text), who = label ? null : payer(text, fam), key = keyOf(label || text), mine = 'person:' + (who ? who.id : me), rest = who ? key.split(' ').filter((t) => !toks(who.name).some((w) => sameName(t, w))).join(' ') : key;
   // שעות בלי סכום: לפי המחיר לשעה של הקטגוריה
   const h = label ? 0 : hoursOf(text), cost = (to) => (h ? amountOf(norm(text).replace(HOURS, ' ')) || Math.round(h * (fam.shared.find((s) => 'shared:' + s.id === to)?.rate || 0)) : amountOf(text, !!label));
   const pick = (to, cat, more) => ({ amount: cost(to), hours: h, to, cat, key, sure: true, ...more });
@@ -94,7 +101,7 @@ export function understand(text, fam, me, label) {
   for (const [id, alt, cat, list] of EXTRA) if (any(ts, list)) { const to = ok('shared:' + id) ? 'shared:' + id : alt === 'me' ? mine : ok('shared:' + alt) ? 'shared:' + alt : null; if (to) return pick(to, cat); }
   const line = fam.shared.find((s) => s.name && has(ts, s.name)); if (line) return pick('shared:' + line.id, line.name);
   for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' || (to === 'fun' && !fam.shared.some((s) => s.id === 'fun' && s.amount > 0)) ? mine : to === 'fun' ? 'shared:fun' : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }
-  return { ...pick(mine, key || 'הוצאה'), sure: false };
+  return { ...pick(mine, rest || 'הוצאה'), sure: !!who };
 }
 
 const hash = (s) => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };

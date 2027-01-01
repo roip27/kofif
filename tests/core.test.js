@@ -71,6 +71,12 @@ test('ילדים: צורך מול מותרות', () => {
   assert.equal(u('צעצוע לנגה 60'), 'person:a'); assert.equal(u('נעליים לנגה 180'), 'person:a'); f.shared.push({ id: 'kids', name: 'צרכים של הילדים', amount: 50 });
   assert.equal(u('בגדים לילדה 180'), 'person:a'); assert.equal(u('ילקוט 250'), 'shared:kids'); assert.equal(u('לגו 90'), 'person:a'); assert.equal(u('איקאה 400'), 'person:a'); assert.equal(u('נעליים 300'), 'person:a'); assert.equal(u('מתנה לנגה 100'), 'person:a');
 });
+test('מי קנה', () => {
+  const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }, { id: 'c', name: 'נגה', kind: 'child', amount: 0 }];
+  const u = (t) => { const r = P.understand(t, f, 'a'); return [r.to, r.sure]; };
+  for (const [t, to, sure] of [['קפה 16', 'person:a', true], ['מעיין קנתה קפה 16', 'person:b', true], ['מעין קפה 16', 'person:b', true], ['קפה 16 של מעיין', 'person:b', true], ['צעצוע לנגה 60', 'person:a', true], ['נעליים של נגה 200', 'person:a', true], ['נגה קנתה ארטיק 8', 'person:c', true], ['נוגה ארטיק 8', 'person:c', true], ['קפה 16 מהתקציב של נגה', 'person:c', true], ['מעיין קנתה בסופר 200', 'shared:super', true], ['גרביים 30', 'person:a', false], ['קפה עם מעיין 40', 'person:a', true]]) assert.deepEqual(u(t), [to, sure], t);
+  assert.equal(P.understand('מעיין גרביים 30', f, 'a').cat, 'גרביים');
+});
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
