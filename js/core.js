@@ -1,0 +1,138 @@
+// חישובי התקציב. קובץ טהור: בלי מסך ובלי רשת, כדי שאפשר יהיה לבדוק אותו.
+const pad = (n) => String(n).padStart(2, '0');
+export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const toDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return iso(d); };
+export const addMonths = (s, n) => {
+  const d = toDate(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return iso(d);
+};
+export const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 864e5);
+export const weekOf = (s) => addDays(s, -toDate(s).getDay()); // השבוע מתחיל ביום ראשון
+const r2 = (n) => Math.round(n * 100) / 100;
+const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
+
+export const FREQ = { 1: 'חודשי', 2: 'דו־חודשי', 3: 'רבעוני', 6: 'חצי שנתי', 12: 'שנתי' };
+export const nextFreq = (f) => ({ 1: 2, 2: 3, 3: 6, 6: 12, 12: 1 }[f] || 1);
+export const GROUPS = { home: 'הבית', media: 'תקשורת ומנויים', kids: 'הילדים', ins: 'ביטוחים' };
+
+export function monthly(f) {
+  const income = sum(f.incomes, (x) => x.amount), bills = sum(f.bills, (b) => b.amount / b.freq);
+  const sinking = sum(f.bills.filter((b) => b.freq > 1), (b) => b.amount / b.freq);
+  const pots = f.potM.ev + f.potM.fix, free = income - bills - f.saving - pots;
+  const week = Math.floor((free * 12) / 52);
+  const given = sum(f.shared, (x) => x.amount) + sum(f.people, (x) => x.amount);
+  return { income: r2(income), bills: r2(bills), sinking: r2(sinking), pots, free: r2(free), week, given, rest: week - given };
+}
+
+export const isShared = (to) => to.startsWith('shared:');
+export const isPerson = (to) => to.startsWith('person:');
+export const isWeekly = (to) => isShared(to) || isPerson(to);
+export const groupOf = (to) => (isShared(to) ? 'home' : to.slice(7));
+
+// השבוע הראשון חלקי: התקציב יחסי לימים שנשארו בו
+export const factor = (f, start) => (start === weekOf(f.start) ? (7 - daysBetween(start, f.start)) / 7 : 1);
+
+export function weekView(f, txs, weeks, start, today) {
+  const end = addDays(start, 6), k = factor(f, start), carry = weeks[addDays(start, -7)]?.carry || {};
+  const snap = weeks[start]?.budgets;
+  const mine = txs.filter((t) => t.kind === 'out' && isWeekly(t.to) && t.date >= start && t.date <= end);
+  const row = (id, name, base) => {
+    const budget = snap && id in snap ? snap[id] : Math.round(base * k) - (carry[id] || 0);
+    const spent = r2(sum(mine.filter((t) => groupOf(t.to) === id), (t) => t.amount));
+    return { id, name, budget, spent, left: r2(budget - spent), carry: carry[id] || 0 };
+  };
+  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount)), ...f.people.map((p) => row(p.id, p.name, p.amount))];
+  const lines = f.shared.map((s) => ({ ...s, budget: Math.round(s.amount * k), spent: r2(sum(mine.filter((t) => t.to === 'shared:' + s.id), (t) => t.amount)) }));
+  const daysLeft = today < start ? 7 : today > end ? 0 : 7 - daysBetween(start, today);
+  const span = Math.round(7 * k);
+  return { start, end, rows, lines, txs: mine, daysLeft, pace: Math.min(1, Math.max(0, daysLeft - 1) / span), budget: sum(rows, (x) => x.budget), left: r2(sum(rows, (x) => x.left)), closed: !!weeks[start], ended: today > end };
+}
+
+// סגירת שבוע. cover: 'save' מכסה חריגה ממה שנחסך, 'next' מהתקציב של השבוע הבא
+export function closing(view, cover) {
+  const under = r2(sum(view.rows, (x) => Math.max(0, x.left))), over = r2(sum(view.rows, (x) => Math.max(0, -x.left)));
+  const carry = {};
+  if (cover === 'next') for (const x of view.rows) if (x.left < 0) carry[x.id] = -x.left;
+  return { under, over, net: cover === 'next' ? under : r2(under - over), carry, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
+}
+
+export function openWeeks(f, weeks, today) {
+  const out = [];
+  for (let w = f.base?.date && f.base.date > weekOf(f.start) ? f.base.date : weekOf(f.start); w < weekOf(today); w = addDays(w, 7)) if (!weeks[w]) out.push(w);
+  return out;
+}
+
+// הפקדות חודשיות לקופות שעוד לא נרשמו
+export function missingDeposits(f, txs, today) {
+  const have = new Set(txs.filter((t) => t.kind === 'dep').map((t) => t.id)), m = monthly(f), out = [];
+  const from = f.base?.date && f.base.date > f.start ? addMonths(f.base.date.slice(0, 8) + '01', 1) : f.start.slice(0, 8) + '01';
+  for (let d = from; d <= today; d = addMonths(d, 1)) {
+    const id = 'dep-' + d.slice(0, 7);
+    if (!have.has(id)) out.push({ id, kind: 'dep', date: d < f.start ? f.start : d, bills: m.sinking, ev: f.potM.ev, fix: f.potM.fix, saving: f.saving });
+  }
+  return out;
+}
+
+export function balances(f, txs, weeks) {
+  const b = { bills: 0, ev: 0, fix: 0, fund: 0, ...(f.base || {}) }, from = f.base?.date || '';
+  for (const t of txs) {
+    if (t.date < from) continue;
+    if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; }
+    else if (!isWeekly(t.to)) b[t.to] += t.kind === 'in' ? t.amount : -(t.eff ?? t.amount);
+  }
+  for (const [s, w] of Object.entries(weeks)) if (s >= from) b.fund += w.net;
+  return { bills: r2(b.bills), ev: r2(b.ev), fix: r2(b.fix), fund: r2(b.fund) };
+}
+
+// אחרי כמה חודשים מקבעים יתרות, כדי לא לטעון את כל ההיסטוריה בכל פתיחה
+export function rollBase(f, txs, weeks, today) {
+  const cut = weekOf(addDays(today, -120)), from = f.base?.date || weekOf(f.start);
+  if (daysBetween(from, cut) < 60) return null;
+  for (let w = from; w < cut; w = addDays(w, 7)) if (!weeks[w]) return null;
+  return { date: cut, ...balances(f, txs.filter((t) => t.date < cut), Object.fromEntries(Object.entries(weeks).filter(([s]) => s < cut))) };
+}
+
+// חשבון חודשי קבוע לא עובר בקופה, ולכן רק ההפרש מהסכום המתוכנן משפיע עליה
+export const billEffect = (bill, amount) => (bill && bill.freq === 1 ? r2(amount - bill.amount) : amount);
+
+export function upcoming(f, today, days = 45) {
+  const end = addDays(today, days);
+  return f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due && b.due <= end).sort((a, b) => (a.due < b.due ? -1 : 1));
+}
+
+// חלוקת קופת המותרות בין היעדים לפי משקל. מה שעודף ביעד שהתמלא עובר לאחרים
+export function goalShares(goals, fund) {
+  const live = goals.filter((g) => !g.done), got = Object.fromEntries(live.map((g) => [g.id, 0]));
+  let left = Math.max(0, fund), open = live.filter((g) => g.target > 0);
+  while (left > 0.5 && open.length) {
+    const w = sum(open, (g) => g.weight || 1), part = left; left = 0;
+    for (const g of open) { const give = (part * (g.weight || 1)) / w, can = Math.min(give, g.target - got[g.id]); got[g.id] += can; left += give - can; }
+    open = open.filter((g) => g.target - got[g.id] > 0.01);
+  }
+  return got;
+}
+
+export function average(weeks, n = 8) {
+  const last = Object.entries(weeks).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, n).map((x) => x[1].net);
+  return last.length ? r2(last.reduce((a, b) => a + b, 0) / last.length) : 0;
+}
+
+// אותה הוצאה שנרשמה פעמיים: אותו סכום, יומיים לכל היותר, ממקור אחר או מאדם אחר
+export function findDuplicate(t, txs) {
+  return txs.find((x) => x.kind === 'out' && x.id !== t.id && Math.abs(x.amount - t.amount) < 0.01 && Math.abs(daysBetween(x.date, t.date)) <= 2 && !(x.notDup || []).includes(t.sig || t.id)
+    && ((x.src === 'sms') !== (t.src === 'sms') || (t.src === 'sms' && x.sig === t.sig) || (t.src !== 'sms' && x.by !== t.by && x.to === t.to && x.date === t.date))) || null;
+}
+
+export function newFamily({ name, people, today }) {
+  const b = (group, n, freq = 1) => ({ id: uid(), group, name: n, amount: 0, freq, due: '' });
+  return {
+    name, start: today, people, incomes: [{ id: uid(), name: 'משכורת', amount: 0 }],
+    bills: [b('home', 'משכנתא או שכירות'), b('home', 'חשמל', 2), b('home', 'מים', 2), b('home', 'ארנונה', 12), b('home', 'גז', 2), b('media', 'אינטרנט'), b('media', 'טלוויזיה'), b('media', 'נטפליקס'), b('media', 'סלולר'),
+      b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('ins', 'ביטוח רכב', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
+    saving: 0, potM: { ev: 0, fix: 0 },
+    shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: 'דלק ותחב״צ', amount: 0 }, { id: 'fun', name: 'בילויים', amount: 0 }],
+    goals: [], learn: {}, base: null
+  };
+}
+export const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');

@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../js/core.js';
+import * as P from '../js/parse.js';
+
+const fam = () => {
+  const f = C.newFamily({ name: 'בדיקה', today: '2027-01-03', people: [{ id: 'a', name: 'אבא', amount: 500 }, { id: 'b', name: 'אמא', amount: 500 }, { id: 'c', name: 'הילדה', amount: 100 }] });
+  f.incomes = [{ id: 'i', name: 'x', amount: 24000 }]; f.saving = 3000; f.potM = { ev: 600, fix: 550 };
+  const set = { 'משכנתא או שכירות': 5200, חשמל: 960, מים: 320, ארנונה: 7440, אינטרנט: 100, טלוויזיה: 90, נטפליקס: 50, 'גן ובית ספר': 300, צהרון: 800, חוגים: 300, 'ביטוח רכב': 3600, 'ביטוח בריאות': 350, 'ביטוח חיים': 250 };
+  f.bills.forEach((b) => { b.amount = set[b.name] || 0; });
+  [900, 250, 250].forEach((n, i) => { f.shared[i].amount = n; });
+  return f;
+};
+const out = (to, amount, date = '2027-01-04', x = {}) => ({ id: C.uid(), kind: 'out', to, amount, date, by: 'u', src: 'text', ...x });
+
+test('חודש ושבוע', () => { const m = C.monthly(fam()); assert.deepEqual([m.bills, m.sinking, m.free, m.week, m.rest], [9000, 1560, 10850, 2503, 3]); });
+test('שבוע מתחיל בראשון, גם סביב שעון קיץ', () => { assert.equal(C.weekOf('2027-01-01'), '2026-12-27'); assert.equal(C.daysBetween('2027-03-20', '2027-04-03'), 14); assert.equal(C.addMonths('2027-01-31', 1), '2027-02-28'); });
+test('שבוע ראשון חלקי', () => { const f = fam(); f.start = '2027-01-01'; const v = C.weekView(f, [], {}, '2026-12-27', '2027-01-01'); assert.equal(v.rows[1].budget, Math.round(500 * 2 / 7)); assert.equal(v.pace, 0.5); });
+test('סגירה: כיסוי מהחיסכון ומהשבוע הבא', () => {
+  const f = fam(), tx = [out('shared:super', 1120), out('person:a', 545), out('person:b', 310), out('person:c', 60)], v = C.weekView(f, tx, {}, '2027-01-03', '2027-01-10');
+  assert.equal(v.left, 465); const s = C.closing(v, 'save'), n = C.closing(v, 'next'); assert.deepEqual([s.net, s.over, n.net, n.carry], [465, 45, 510, { a: 45 }]);
+  const nx = C.weekView(f, tx, { '2027-01-03': n }, '2027-01-10', '2027-01-10'); assert.equal(nx.rows[1].budget, 455);
+});
+test('שינוי תקציב לא משנה שבוע סגור', () => { const f = fam(), c = C.closing(C.weekView(f, [], {}, '2027-01-03', '2027-01-10'), 'save'); f.people[0].amount = 900; assert.equal(C.weekView(f, [], { '2027-01-03': c }, '2027-01-03', '2027-01-10').rows[1].budget, 500); });
+test('קופות', () => {
+  const f = fam(), deps = C.missingDeposits(f, [], '2027-02-10'); assert.deepEqual(deps.map((d) => d.id), ['dep-2027-01', 'dep-2027-02']); assert.equal(deps[0].date, '2027-01-03');
+  const mort = f.bills[0], el = f.bills[1], tx = [...deps, out('bills', 960, '2027-01-05', { eff: C.billEffect(el, 960) }), out('bills', 5250, '2027-01-05', { eff: C.billEffect(mort, 5250) }), out('fix', 350), { ...out('fund', 200), kind: 'in' }];
+  assert.deepEqual(C.balances(f, tx, { '2027-01-03': { net: 465 } }), { bills: 3120 - 960 - 50, ev: 1200, fix: 750, fund: 665 });
+});
+test('קיבוע יתרות לא משנה אותן', () => {
+  const f = fam(), weeks = {}, tx = [...C.missingDeposits(f, [], '2027-09-15')];
+  for (let w = '2027-01-03'; w < '2027-09-12'; w = C.addDays(w, 7)) { weeks[w] = { net: 100 }; tx.push(out('ev', 10, w)); }
+  const before = C.balances(f, tx, weeks), base = C.rollBase(f, tx, weeks, '2027-09-15'); assert.ok(base); f.base = base;
+  assert.deepEqual(C.balances(f, tx.filter((t) => t.date >= base.date), weeks), before); assert.deepEqual(C.missingDeposits(f, tx.filter((t) => t.date >= base.date), '2027-09-15'), []); assert.deepEqual(C.openWeeks(f, weeks, '2027-09-15'), []);
+});
+test('יעדים', () => { const g = C.goalShares([{ id: 'x', target: 100, weight: 1 }, { id: 'y', target: 1000, weight: 1 }], 500); assert.ok(Math.abs(g.x - 100) < 0.1 && Math.abs(g.y - 400) < 0.6); });
+test('כפילות', () => {
+  const a = out('shared:super', 412, '2027-01-04'); assert.ok(C.findDuplicate(out('person:a', 412, '2027-01-05', { src: 'sms', sig: 's' }), [a])); assert.equal(C.findDuplicate(out('shared:super', 412, '2027-01-04'), [a]), null);
+  assert.ok(C.findDuplicate(out('shared:super', 412, '2027-01-04', { by: 'z' }), [a])); assert.equal(C.findDuplicate(out('person:a', 412, '2027-01-09', { src: 'sms' }), [a]), null);
+});
+test('משפטים', () => {
+  const f = fam(), u = (t) => { const r = P.understand(t, f, 'a'); return [r.amount, r.to, r.billId ? f.bills.find((b) => b.id === r.billId).name : null]; };
+  assert.deepEqual(u('קניתי קפה ב־16 שקל'), [16, 'person:a', null]); assert.deepEqual(u('סופר 230'), [230, 'shared:super', null]); assert.deepEqual(u('תיקון מזגן 350'), [350, 'fix', null]);
+  assert.deepEqual(u('מתנה לחתונה 500'), [500, 'ev', null]); assert.deepEqual(u('שילמתי לחברת החשמל 1,240.50 ש"ח'), [1240.5, 'bills', 'חשמל']); assert.deepEqual(u('חשמלאי 400'), [400, 'fix', null]);
+  assert.deepEqual(u('ביטוח רכב 3600'), [3600, 'bills', 'ביטוח רכב']); assert.deepEqual(u('תדלקתי ב-200'), [200, 'shared:car', null]); assert.deepEqual(u('קפה עשרים ושלוש שקל'), [23, 'person:a', null]);
+  assert.deepEqual(u('2 קפה 32'), [32, 'person:a', null]); assert.deepEqual(u('משכנתא 5200'), [5200, 'bills', 'משכנתא או שכירות']); assert.equal(P.understand('גרביים 30', f, 'a').sure, false);
+  f.learn.גרביים = { to: 'person:c', cat: 'גרביים' }; assert.equal(P.understand('גרביים 30', f, 'a').to, 'person:c'); assert.equal(P.understand('constructor 5', f, 'a').to, 'person:a');
+});
+test('הודעות חיוב', () => {
+  const p = (s) => P.parseSms(s, '2027-01-05');
+  let r = p('שלום, בכרטיסך המסתיים ב-1234 אושרה עסקה בסך 412.90 ש"ח בבית העסק שופרסל דיל נהריה בתאריך 04/01/2027 בשעה 18:23'); assert.deepEqual([r.amount, r.shop, r.date], [412.9, 'שופרסל דיל נהריה', '2027-01-04']);
+  r = p('בוצעה עסקה ע"ס 16 ₪ ב-ארומה, כרטיס 9876'); assert.deepEqual([r.amount, r.shop], [16, 'ארומה']); assert.equal(p('קוד האימות שלך: 12345 לחיוב 50 ש"ח קוד אימות'), null); assert.equal(p('מבצע מטורף בחנות'), null);
+  r = p('חיוב 1,960 ש"ח לטובת חברת החשמל'); assert.deepEqual([r.amount, P.understand('1960 ש"ח', fam(), 'a', r.shop).to], [1960, 'bills']); assert.equal(p('זיכוי בסך 50 ש"ח בבית העסק זארה').refund, true);
+  assert.equal(p('עסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור').shop, 'גלגל"ץ סטור'); assert.equal(p('עסקה בסך 9 ש"ח בבית העסק "ארומה"').shop, 'ארומה'); r = p('עסקה בסך 20 ש"ח בבית העסק קיוסק ב-31/12'); assert.equal(r.date, '2026-12-31');
+});

@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function uid() { return request.auth.uid; }
+    function signedIn() { return request.auth != null; }
+
+    // דברים פרטיים של משתמש, כמו תיאור של הוצאה שסומנה כהפתעה
+    match /users/{u}/secrets/{id} { allow read, write: if signedIn() && uid() == u; }
+
+    match /families/{fam} {
+      function old() { return resource.data; }
+      function next() { return request.resource.data; }
+      function isParent() { return uid() in old().members && old().roles[uid()] == 'parent'; }
+
+      allow read: if signedIn() && uid() in resource.data.members;
+      allow create: if signedIn() && next().owner == uid() && next().members == [uid()]
+        && next().roles.keys().hasOnly([uid()]) && next().roles[uid()] == 'parent' && next().links.keys().hasOnly([uid()]);
+      // הורה משנה את התקציב ויכול להסיר אנשים, אבל לא להוסיף. מוסיפים רק בהזמנה. את מי שפתח את המשפחה אי אפשר להסיר
+      function parentEdit() {
+        return isParent() && next().owner == old().owner && old().members.hasAll(next().members) && old().owner in next().members
+          && next().roles.keys().toSet() == next().members.toSet() && next().links.keys().toSet() == next().members.toSet()
+          && next().roles.diff(old().roles).addedKeys().size() == 0 && next().roles[old().owner] == 'parent'
+          && next().people is list && next().people.size() <= 20;
+      }
+      // מצטרף מוסיף רק את עצמו, עם הזמנה בתוקף שנמחקת באותה פעולה
+      function joinWithInvite() {
+        let v = get(/databases/$(database)/documents/invites/$(next().via)).data;
+        return !(uid() in old().members) && next().diff(old()).affectedKeys().hasOnly(['members', 'roles', 'links', 'via'])
+          && v.fam == fam && v.expires > request.time && !existsAfter(/databases/$(database)/documents/invites/$(next().via))
+          && next().members == old().members.concat([uid()]) && next().members.size() <= 20
+          && next().roles.diff(old().roles).affectedKeys().hasOnly([uid()]) && next().roles[uid()] == v.role
+          && next().links.diff(old().links).affectedKeys().hasOnly([uid()]) && next().links[uid()] == v.pid;
+      }
+      // יציאה מהמשפחה: מסיר רק את עצמו
+      function leaving() {
+        return uid() in old().members && uid() != old().owner && next().diff(old()).affectedKeys().hasOnly(['members', 'roles', 'links'])
+          && old().members.hasAll(next().members) && next().members.size() == old().members.size() - 1 && !(uid() in next().members)
+          && next().roles.diff(old().roles).affectedKeys().hasOnly([uid()]) && !(uid() in next().roles)
+          && next().links.diff(old().links).affectedKeys().hasOnly([uid()]) && !(uid() in next().links);
+      }
+      allow update: if signedIn() && (parentEdit() || joinWithInvite() || leaving());
+      allow delete: if signedIn() && old().owner == uid();
+
+      function famDoc() { return get(/databases/$(database)/documents/families/$(fam)).data; }
+      function member() { return signedIn() && uid() in famDoc().members; }
+      function role() { return famDoc().roles[uid()]; }
+
+      match /tx/{id} {
+        function ok(t) {
+          return t.id == id && t.date is string && t.date.size() == 10 && (t.kind == 'dep' || (t.amount is number && t.amount > 0 && t.amount < 10000000
+            && t.to is string && t.to.size() < 60 && t.text is string && t.text.size() <= 120));
+        }
+        // ילד רושם ומתקן רק הוצאות שלו, בתקציב שלו או בתקציב המשותף
+        function childMay(t) { return role() == 'child' && t.kind == 'out' && t.by == uid() && (t.to == 'person:' + famDoc().links[uid()] || t.to.matches('shared:.*')); }
+        allow read: if member();
+        allow create: if member() && ok(request.resource.data) && ((role() == 'parent' && (request.resource.data.kind == 'dep' || request.resource.data.by == uid())) || childMay(request.resource.data));
+        allow update: if member() && ok(request.resource.data) && (role() == 'parent' || (childMay(resource.data) && childMay(request.resource.data)));
+        allow delete: if member() && (role() == 'parent' || childMay(resource.data));
+      }
+      match /weeks/{start} {
+        allow read: if member();
+        allow write: if member() && role() == 'parent';
+      }
+    }
+
+    // הזמנה: נפתחת רק למי שיש לו את הקוד המלא, ואי אפשר לקבל רשימה
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && code.size() == 10 && request.resource.data.keys().hasOnly(['fam', 'name', 'pid', 'role', 'from', 'expires'])
+        && request.resource.data.from == uid() && request.resource.data.role in ['parent', 'child', 'view']
+        && request.resource.data.expires is timestamp && request.resource.data.expires < request.time + duration.value(49, 'h')
+        && get(/databases/$(database)/documents/families/$(request.resource.data.fam)).data.roles[uid()] == 'parent';
+      allow delete: if signedIn() && (resource.data.from == uid()
+        || getAfter(/databases/$(database)/documents/families/$(resource.data.fam)).data.get('via', '') == code);
+    }
+  }
+}

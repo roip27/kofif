@@ -1,0 +1,83 @@
+// הבנת משפט כמו "קניתי קפה ב־16 שקל" והודעות חיוב. הכול במכשיר, שום טקסט לא נשלח החוצה.
+const WORDS = {
+  אחד: 1, אחת: 1, שניים: 2, שתיים: 2, שני: 2, שתי: 2, שלוש: 3, שלושה: 3, ארבע: 4, ארבעה: 4, חמש: 5, חמישה: 5, שש: 6, שישה: 6, שבע: 7, שבעה: 7, שמונה: 8, תשע: 9, תשעה: 9, עשר: 10, עשרה: 10,
+  עשרים: 20, שלושים: 30, ארבעים: 40, חמישים: 50, שישים: 60, שבעים: 70, שמונים: 80, תשעים: 90, מאה: 100, מאתיים: 200, אלף: 1000, אלפיים: 2000
+};
+const MONEY = '(?:₪|ש["״\'׳]?ח|שקלים|שקל|nis|ils)';
+const norm = (s) => String(s || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[־–—]/g, '-').replace(/\s+/g, ' ').trim();
+const toks = (s) => norm(s).toLowerCase().replace(/[^\p{L}\p{N}"״'׳ ]/gu, ' ').split(' ').filter(Boolean);
+// מילה זהה, או זהה אחרי אותיות שימוש: החשמל, בסופר, לקפה
+const same = (t, w) => t === w || (t.endsWith(w) && /^[והבלמכש]{1,2}$/.test(t.slice(0, -w.length)));
+export const has = (ts, phrase) => { const ws = toks(phrase); return ws.length > 0 && ws.every((w) => ts.some((t) => same(t, w))); };
+const any = (ts, list) => list.some((p) => has(ts, p));
+
+function wordsToNumber(text) {
+  let total = 0, cur = 0, seen = false;
+  for (const raw of toks(text)) {
+    const w = raw in WORDS ? raw : /^[ובל]/.test(raw) && raw.slice(1) in WORDS ? raw.slice(1) : null;
+    if (raw === 'מאות' && seen) { cur = (cur || 1) * 100; continue; }
+    if (w) { if (w === 'אלף' || w === 'אלפיים') { total += WORDS[w]; cur = 0; } else cur += WORDS[w]; seen = true; } else if (seen && /^שקל|^ש"?ח|^₪/.test(raw)) return total + cur;
+    else if (seen && !w) { total = 0; cur = 0; seen = false; }
+  }
+  return seen ? total + cur : 0;
+}
+const num = (s) => Number(s.replace(/,/g, ''));
+const N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)';
+export function amountOf(text, needMoney) {
+  const t = norm(text).replace(/\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b/g, ' ').replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, ' ');
+  const m = t.match(new RegExp(N + '\\s*' + MONEY, 'i')) || t.match(new RegExp(MONEY + '\\s*' + N, 'i')) || t.match(new RegExp('(?:בסך|סכום|ע"ס)\\s*:?\\s*' + N));
+  if (m) return num(m[1]);
+  if (needMoney) return 0;
+  const all = [...t.matchAll(new RegExp('(?<![\\d.])' + N, 'g'))];
+  return all.length ? num(all[all.length - 1][1]) : wordsToNumber(t);
+}
+
+const CATS = [
+  ['fix', 'תיקון בבית', ['תיקון', 'תיקנו', 'טכנאי', 'אינסטלטור', 'חשמלאי', 'מקרר', 'מזגן', 'מכונת כביסה', 'מדיח', 'תנור', 'דוד', 'שיפוצניק', 'הנדימן', 'מחסני חשמל', 'טמבור']],
+  ['ev', 'אירוע ומתנה', ['חתונה', 'מתנה', 'בר מצווה', 'בת מצווה', 'ברית', 'בריתה', 'יום הולדת', 'אירוע', 'חינה']],
+  ['shared:super', 'סופר', ['סופר', 'סופרמרקט', 'מכולת', 'ירקות', 'ירקן', 'קצב', 'מאפייה', 'לחם', 'חלב', 'שופרסל', 'רמי לוי', 'יוחננוף', 'ויקטורי', 'טיב טעם', 'אושר עד', 'מגה', 'קרפור', 'חצי חינם', 'סופר פארם', 'am pm']],
+  ['shared:car', 'דלק ותחב״צ', ['דלק', 'תדלוק', 'תדלקתי', 'תידלקתי', 'בנזין', 'רכבת', 'אוטובוס', 'מונית', 'רב קו', 'רבקו', 'חניה', 'חנייה', 'פנגו', 'סלופארק', 'כביש 6', 'פז', 'סונול', 'דור אלון', 'גט', 'יאנגו', 'מוסך']],
+  ['shared:fun', 'בילוי משפחתי', ['מסעדה', 'מסעדת', 'סרט', 'קולנוע', 'אטרקציה', 'לונה פארק', 'פיצה', 'גלידה', 'המבורגר', 'וולט', 'wolt', 'תן ביס', 'סינמה סיטי', 'יס פלאנט', 'גימבורי', 'גן חיות', 'הצגה']],
+  ['me', 'קפה', ['קפה', 'קפוצינו', 'ארומה', 'קופיקס', 'קפה גרג', 'לנדוור', 'מאפה']],
+  ['me', 'אוכל', ['ארוחת צהריים', 'צהריים', 'פלאפל', 'שווארמה', 'סנדוויץ', 'כריך', 'חטיף']],
+  ['me', 'בגדים', ['בגדים', 'בגד', 'נעליים', 'חולצה', 'מכנסיים', 'שמלה', 'זארה', 'קסטרו', 'פוקס', 'שיין', 'shein']],
+  ['me', 'טיפוח', ['מספרה', 'תספורת', 'קוסמטיקה', 'לק', 'בושם']]
+];
+const STOP = new Set(['קניתי', 'קנינו', 'שילמתי', 'שילמנו', 'הוצאתי', 'הוצאנו', 'עלה', 'עלתה', 'לי', 'לנו', 'של', 'על', 'ב', 'את', 'עם', 'היום', 'אתמול', 'שקל', 'שקלים', 'ש"ח', 'ש״ח', 'שח', 'בשקל', 'עוד', 'גם', 'רק', 'סכום', 'בסך', 'nis', 'ils']);
+export const keyOf = (text) => toks(text).filter((t) => !/\d/.test(t) && !STOP.has(t) && !(t in WORDS)).slice(0, 3).join(' ');
+
+// fam: התקציב. me: מזהה האדם שמדווח
+export function understand(text, fam, me, label) {
+  const ts = toks(label || text), key = keyOf(label || text), mine = 'person:' + me;
+  const pick = (to, cat, more) => ({ amount: amountOf(text, !!label), to, cat, key, sure: true, ...more });
+  const ok = (to) => (to.startsWith('shared:') ? fam.shared.some((s) => 'shared:' + s.id === to) : to.startsWith('person:') ? fam.people.some((p) => 'person:' + p.id === to) : true);
+  const L = key && Object.hasOwn(fam.learn || {}, key) ? fam.learn[key] : null;
+  if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
+  const fix = CATS[0]; if (any(ts, fix[2])) return pick('fix', fix[1]);
+  const bill = fam.bills.filter((b) => b.name && (has(ts, b.name) || (b.name.includes(' או ') && b.name.split(' או ').some((n) => has(ts, n))))).sort((a, b) => b.name.length - a.name.length)[0];
+  if (bill) return pick('bills', bill.name, { billId: bill.id });
+  const line = fam.shared.find((s) => s.name && has(ts, s.name)); if (line) return pick('shared:' + line.id, line.name);
+  for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' ? mine : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }
+  return { ...pick(mine, key || 'הוצאה'), sure: false };
+}
+
+const hash = (s) => { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+// הודעת חיוב מחברת אשראי או מבנק. מחזיר null אם זו לא הודעת חיוב
+export function parseSms(raw, today) {
+  const t = norm(raw); if (!t || /קוד (?:אימות|חד|כניסה|זיהוי)|סיסמ|verification code|otp/i.test(t)) return null;
+  const amount = amountOf(t, true); if (!amount) return null;
+  const refund = /זיכוי|זוכה|החזר כספי/.test(t);
+  let shop = '';
+  for (const re of [/(?:בבית (?:ה)?עסק|בית (?:ה)?עסק|אצל|לטובת)\s*:?\s*([^,.;\n]{2,40})/, new RegExp(MONEY + '\\s*(?:,)?\\s*ב-?\\s*["״]?([^\\d,.;"״][^,.;"״]{1,40})', 'i'), /\bב-\s?([^\d\s,.;][^,.;]{1,40})/]) {
+    const m = t.match(re); if (m) { shop = m[1]; break; }
+  }
+  shop = shop.replace(/\s+(?:בתאריך|ביום|בשעה|בסך|בכרטיס|בוצע|אושר|על סך|ע"ס|לפרטים|http).*$/, '').replace(/\s*[-:]\s*$/, '').trim().replace(/^["״'](.*?)["״']?$/, '$1');
+  let date = today; const d = t.match(/\b(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?\b(?!\s*(?:₪|ש))/);
+  if (d && +d[1] <= 31 && +d[2] >= 1 && +d[2] <= 12 && +d[1] >= 1) {
+    let y = d[3] ? +d[3] + (d[3].length === 2 ? 2000 : 0) : +today.slice(0, 4);
+    const mk = () => `${y}-${String(d[2]).padStart(2, '0')}-${String(d[1]).padStart(2, '0')}`;
+    if (!d[3] && mk() > today) y--; if (mk() <= today) date = mk();
+  }
+  return { amount, shop: shop || 'חיוב', date, refund, sig: hash(t), bare: !shop };
+}
+export const splitMessages = (s) => { const byGap = s.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean); if (byGap.length > 1) return byGap; const lines = s.split('\n').map((x) => x.trim()).filter(Boolean); return lines.length > 1 && lines.every((l) => amountOf(l, true)) ? lines : byGap; };

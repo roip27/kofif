@@ -1,0 +1,52 @@
+import sys,re
+from playwright.sync_api import sync_playwright as P
+import subprocess,time,datetime
+srv=subprocess.Popen(['python3','-m','http.server','8765'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
+errs=[];shots='/tmp/shots/'
+import os;os.makedirs(shots,exist_ok=True)
+def over(g,n):
+    o=g.evaluate("()=>{const w=innerWidth;return [document.documentElement.scrollWidth-w,[...document.querySelectorAll('#app *')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>w+1||r.left<-1)&&!e.closest('svg')}).slice(0,3).map(e=>e.outerHTML.slice(0,90))]}")
+    if o[0]>0 or o[1]: errs.append((n,o))
+try:
+  with P() as p:
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
+    c=b.new_context(viewport={'width':390,'height':844},timezone_id='Asia/Jerusalem',locale='he',service_workers='block');g=c.new_page()
+    g.on('pageerror',lambda e:errs.append(('pageerror',str(e))));g.on('console',lambda m:errs.append(('console',m.text)) if m.type=='error' else None)
+    g.clock.install(time=datetime.datetime.fromisoformat('2027-01-03T10:00:00+02:00'))
+    snap=lambda n:(g.clock.run_for(4000),g.evaluate("()=>document.fonts.ready"),g.screenshot(path=shots+n+'.png',full_page=True),over(g,n))
+    tick=lambda:g.clock.run_for(60)
+    a=lambda act,v=None:(g.locator(f'[data-a="{act}"]'+(f'[data-v="{v}"]' if v is not None else '')).first.click(),tick())
+    g.goto('http://localhost:8765/');tick();g.wait_for_selector('#fname')
+    g.fill('#fname','כהן <b>');g.fill('#p0','אבא');a('addsetup');g.fill('#p1','אמא');a('addsetup');g.fill('#p2','הילדה');snap('01-start');a('create')
+    g.fill('[data-c="incomes.0.amount"]','24000');a('acc','home');g.wait_for_selector('[data-c="bills.0.amount"]')
+    for i,v in [(0,5200),(1,960),(2,320),(3,7440)]: g.fill(f'[data-c="bills.{i}.amount"]',str(v));g.keyboard.press('Enter');tick()
+    g.fill('[data-c="bills.1.due"]','2027-01-10');g.keyboard.press('Tab');tick();snap('02-budget')
+    a('acc','sav')
+    for k,v in [('saving',3000),('potM.ev',600),('potM.fix',550)]: g.fill(f'[data-c="{k}"]',str(v));g.keyboard.press('Enter');tick()
+    a('go','split')
+    for k,v in [('shared.0',900),('shared.1',250),('shared.2',250),('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
+    snap('03-split');a('go','week');snap('04-week0')
+    def say(t): a('go','quick');g.fill('#qtext',t);tick()
+    say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
+    a('undo');a('go','week');assert '500 ₪' in g.inner_text('.grid2');say('קפה 545');g.keyboard.press('Enter');tick()
+    say('סופר 412');a('save');say('תיקון מזגן 350');a('save');assert '200 ₪ בקופה' in g.inner_text('#result')
+    say('גרביים 30');assert 'לאן זה שייך' in g.inner_text('#result');pid=g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.people[2].id");a('dest','person:'+pid);a('save');say('גרביים 20');assert g.locator(f'[data-v="person:{pid}"][aria-pressed=true]').count()==1
+    a('go','inbox');g.fill('#sms','בכרטיסך 1234 אושרה עסקה בסך 412.00 ש"ח בבית העסק שופרסל דיל בתאריך 03/01/2027\n\nחיוב 960 ש"ח לטובת חברת החשמל\n\nעסקה בסך 120 ש"ח בבית העסק גלגל"ץ סטור\n\nקוד אימות 5544 ש"ח');a('readsms');snap('07-inbox');assert g.locator('[data-a=iok]').count()==2 and g.locator('[data-a=same]').count()==1
+    a('same','0');a('iok','0');a('iskip','0');a('go','pots');snap('08-pots');t=g.inner_text('main');assert '−' not in t
+    d=g.evaluate("JSON.parse(localStorage['kofif.v1'])");assert d['fam']['bills'][1]['due']=='2027-03-10',d['fam']['bills'][1]
+    a('goal','');g.fill('#dlg [name=name]','חופשת קיץ');g.fill('#dlg [name=target]','1000');g.click('#dlg [value=save]');tick()
+    a('go','week');snap('09-week');assert 'חריגה 45 ₪' in g.inner_text('main')
+    a('person','home');snap('10-person');a('go','week');a('go','history');snap('11-history');g.locator('[data-a=edit]').first.click();snap('12-edit');g.click('#dlg [value=no]')
+    g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-10T09:00:00+02:00'));g.clock.run_for(61000);a('go','week');snap('13-late')
+    g.locator('[data-a=close]').click();tick();a('cover','next');snap('14-close');net=g.inner_text('.card.sun .big');a('doclose');assert '455 ₪' in g.inner_text('.grid2'),g.inner_text('.grid2');print('net',net)
+    a('go','pots');snap('15-pots2');a('go','family');snap('16-family');assert 'כהן <b>' in g.inner_text('h1')
+    # עריכה בשבוע סגור נחסמת
+    a('go','history') if g.locator('[data-v=history]').count() else (a('go','week'),a('go','history'));g.locator('[data-a=edit]').last.click();assert 'נסגר' in g.inner_text('#dlg');g.click('#dlg [value=no]')
+    g.reload();tick();g.wait_for_selector('.gauge')
+    for w,h in [(320,640),(1280,800)]:
+        g.set_viewport_size({'width':w,'height':h})
+        for s in ['week','pots','quick','budget','family']: a('go',s);snap(f'z{w}-{s}')
+        a('go','budget');a('acc','home');snap(f'z{w}-bud2');a('go','split');snap(f'z{w}-split')
+    b.close()
+finally: srv.kill()
+print('ERRORS',*errs,sep='\n') if errs else print('OK')
