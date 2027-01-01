@@ -49,10 +49,12 @@ try:
     a('acc','sav')
     for k,v in [('saving',3000),('potM.ev',600),('potM.fix',550)]: g.fill(f'[data-c="{k}"]',str(v));g.keyboard.press('Enter');tick()
     a('go','split')
-    for k,v in [('shared.0',1150),('shared.1',250),('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
-    a('where');snap('03b-where');g.click('#dlg [value=no]');a('addshared');g.click('#dlg [value="i:clean:עוזרת בית"]');tick();g.fill('#dlg [name=rate]','60');g.fill('#dlg [name=hours]','3');snap('03d-clean');g.click('#dlg [value="0.75"]');tick();assert g.input_value('[data-c="shared.2.amount"]')=='135';snap('03e-split')
-    a('go','quick');g.fill('#qtext','עוזרת 3 שעות');tick();assert '180 ₪' in g.inner_text('#result');snap('03f-quick');g.fill('#qtext','');a('go','budget');a('go','split');g.fill('[data-c="shared.2.amount"]','0');g.keyboard.press('Enter');tick();a('rmshared','clean')
-    a('addshared');g.click('#dlg [value="i:kids:ילדים"]');tick();assert g.locator('input[value="ילדים"]').count()==1;snap('03c-kids');a('rmshared','kids');assert g.locator('input[value="ילדים"]').count()==0
+    def setl(i,n): a('line',i);g.fill('#dlg [name=amount]',str(n));g.click('#dlg [value=save]');tick()
+    setl('super',1150);setl('car',250)
+    for k,v in [('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
+    a('where');snap('03b-where');g.click('#dlg [value=no]');a('line','clean');g.fill('#dlg [name=rate]','60');g.fill('#dlg [name=hours]','3');snap('03d-clean');g.click('#dlg [value="0.75"]');tick();assert '135 ₪' in g.inner_text('.hlist');snap('03e-split')
+    a('go','quick');g.fill('#qtext','עוזרת 3 שעות');tick();assert '180 ₪' in g.inner_text('#result');snap('03f-quick');g.fill('#qtext','');a('go','budget');a('go','split');setl('clean',0)
+    a('line','');g.fill('#dlg [name=name]','ספרים');g.fill('#dlg [name=amount]','20');g.click('#dlg [value=save]');tick();assert 'ספרים' in g.inner_text('.hlist');g.click('.hline:has-text("ספרים")');g.click('#dlg [value=rm]');tick();assert 'ספרים' not in g.inner_text('.hlist')
     snap('03-split');a('go','week');snap('04-week0')
     def say(t): a('go','quick');g.fill('#qtext',t);tick()
     say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
@@ -71,8 +73,8 @@ try:
     # עריכה בשבוע סגור נחסמת
     a('go','history') if g.locator('[data-v=history]').count() else (a('go','week'),a('go','history'));g.locator('[data-a=edit]').last.click();assert 'נסגר' in g.inner_text('#dlg');g.click('#dlg [value=no]')
     g.reload();tick();g.wait_for_selector('.gauge')
-    a('go','week');a('person','home');snap('05a-home');a('addshared');snap('05b-add');g.click('#dlg [value="i:transit:תחבורה ציבורית"]');tick();snap('05c-line');g.fill('#dlg [name=amount]','60');g.check('#dlg [name=roll]');g.click('#dlg [value=save]');tick();assert 'תחבורה ציבורית' in g.inner_text('main');snap('05d-home')
-    a('line','transit');assert g.input_value('#dlg [name=amount]')=='60' and g.is_checked('#dlg [name=roll]');g.click('#dlg [value=rm]');tick();assert 'תחבורה ציבורית' not in g.inner_text('main')
+    a('go','week');a('person','home');snap('05a-home');assert g.inner_text('.hlist').count('תחבורה ציבורית')==1 and 'תחב״צ' not in g.inner_text('main');a('line','transit');snap('05c-line');g.fill('#dlg [name=amount]','60');g.check('#dlg [name=roll]');g.click('#dlg [value=save]');tick();snap('05d-home')
+    a('line','transit');assert g.input_value('#dlg [name=amount]')=='60' and g.is_checked('#dlg [name=roll]');g.fill('#dlg [name=amount]','');g.click('#dlg [value=save]');tick()
     a('go','quick');g.fill('#qtext','קפה');ver[0]='next';g.clock.run_for(130000);assert g.input_value('#qtext')=='קפה' # לא באמצע הקלדה
     g.fill('#qtext','');a('go','budget');g.clock.run_for(6000);g.wait_for_timeout(800);tick();g.wait_for_selector('main');assert 'לאן הולך' in g.inner_text('h1');a('go','family');assert 'קופיף next' in g.inner_text('main'),g.inner_text('main')[-80:]
     for w,h in [(320,640),(1280,800)]:

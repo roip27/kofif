@@ -8,7 +8,7 @@ const fam = () => {
   f.incomes = [{ id: 'i', name: 'x', amount: 24000 }]; f.saving = 3000; f.potM = { ev: 600, fix: 550 };
   const set = { 'משכנתא או שכירות': 5200, חשמל: 960, מים: 320, ארנונה: 7440, אינטרנט: 100, טלוויזיה: 90, נטפליקס: 50, 'גן ובית ספר': 300, צהרון: 800, חוגים: 300, 'מקיף או צד ג': 3600, 'ביטוח בריאות': 350, 'ביטוח חיים': 250 };
   f.bills.forEach((b) => { b.amount = set[b.name] || 0; });
-  f.shared.push({ id: 'fun', name: 'בילויים', amount: 0 }); [900, 250, 250].forEach((n, i) => { f.shared[i].amount = n; });
+  f.shared = f.shared.filter((x) => x.id !== 'transit'); f.shared.push({ id: 'fun', name: 'בילויים', amount: 0 }); [900, 250, 250].forEach((n, i) => { f.shared[i].amount = n; });
   return f;
 };
 const out = (to, amount, date = '2027-01-04', x = {}) => ({ id: C.uid(), kind: 'out', to, amount, date, by: 'u', src: 'text', ...x });
@@ -59,6 +59,12 @@ test('עוזרת בית: שעות, שבוע בלי, שבוע כפול', () => {
   const W = { '2027-01-03': c1 }, w2 = v([out('2027-01-11', 'shared:clean', 240)], W, '2027-01-10'), l = w2.lines.find((x) => x.id === 'clean'); assert.deepEqual([l.budget, l.spent, home(w2).budget], [240, 240, 1640]); assert.deepEqual(C.closing(w2, null).roll, {});
   assert.deepEqual(C.closing(v([out('2027-01-04', 'shared:super', 1480)], {}, '2027-01-03'), null).roll, { clean: 40 }); assert.deepEqual(C.closing(v([out('2027-01-04', 'shared:super', 1700)], {}, '2027-01-03'), 'save').roll, {});
   f.shared.pop(); assert.equal(home(v([], W, '2027-01-10')).budget, 1520); // קטגוריה שנמחקה: הכסף חוזר לבית ולא נעלם
+});
+test('דלק ותחבורה ציבורית בנפרד, בלי כפילות', () => {
+  const f = { shared: [{ id: 'super', name: 'סופר', amount: 5 }, { id: 'car', name: 'דלק ותחב״צ', amount: 250 }, { id: 'fun', name: 'בילויים', amount: 0 }] }; C.splitTransit(C.splitTransit(f));
+  assert.deepEqual(f.shared.map((x) => [x.id, x.name, x.amount]), [['super', 'סופר', 5], ['car', C.FUEL, 250], ['transit', 'תחבורה ציבורית', 0], ['fun', 'בילויים', 0]]);
+  const rows = C.homeRows(f.shared).map((x) => x.id); assert.deepEqual(rows, ['super', 'car', 'transit', 'clean', 'kids', 'health', 'house', 'pets']);
+  const g = { shared: [{ id: 'car', name: 'דלק ותחב״צ', amount: 0 }, { id: 'transit', name: 'תחבורה ציבורית', amount: 60 }] }; C.splitTransit(g); assert.equal(g.shared.length, 2); assert.equal(C.homeRows(g.shared)[0].id, 'transit');
 });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };

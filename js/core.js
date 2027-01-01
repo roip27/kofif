@@ -25,6 +25,17 @@ export function monthly(f) {
   return { income: r2(income), bills: r2(bills), sinking: r2(sinking), pots, free: r2(free), week, given, rest: week - given };
 }
 
+// כל ההוצאות המשתנות של הבית. מה שעוד אין לו תקציב מופיע ברשימה ונשמר רק כשקובעים לו סכום
+export const FUEL = 'דלק, טעינה וחניה';
+export const HOME = [['super', 'סופר'], ['car', FUEL], ['transit', 'תחבורה ציבורית'], ['clean', 'עוזרת בית', true], ['kids', 'ילדים'], ['health', 'בריאות'], ['house', 'דברים לבית'], ['pets', 'חיות מחמד']];
+// משפחות שנפתחו כשדלק ותחבורה ציבורית היו שורה אחת: מפרידים, והתקציב נשאר בדלק
+export function splitTransit(f) {
+  const i = f.shared.findIndex((s) => s.id === 'car'); if (i >= 0 && f.shared[i].name === 'דלק ותחב״צ') f.shared[i] = { ...f.shared[i], name: FUEL };
+  if (i >= 0 && !f.shared.some((s) => s.id === 'transit')) f.shared.splice(i + 1, 0, { id: 'transit', name: 'תחבורה ציבורית', amount: 0 });
+  return f;
+}
+export const homeRows = (lines) => { const on = (l) => l.amount || l.spent || l.kept, rest = HOME.filter(([id, n]) => !lines.some((l) => l.id === id || l.name.trim() === n)).map(([id, name]) => ({ id, name, amount: 0, spent: 0, kept: 0, budget: 0 })), all = [...lines.filter((l) => l.id !== 'fun' || on(l)), ...rest]; return [...all.filter(on), ...all.filter((l) => !on(l))]; };
+
 // כמה רכבים: לכל חשבון רכב יש שיוך. חשבון בלי שיוך שייך לרכב הראשון
 export const carOf = (f, b) => (b.group === 'car' && f.cars?.length > 1 ? f.cars.find((c) => c.id === b.car) || f.cars[0] : null);
 export const billName = (f, b) => { const c = carOf(f, b); return c ? `${b.name}, ${c.name}` : b.name; };
@@ -141,7 +152,7 @@ export function newFamily({ name, people, today }) {
     bills: [b('home', 'משכנתא או שכירות'), b('home', 'חשמל', 2), b('home', 'מים', 2), b('home', 'ארנונה', 12), b('home', 'גז', 2), b('media', 'אינטרנט'), b('media', 'טלוויזיה'), b('media', 'נטפליקס'), b('media', 'סלולר'),
       b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('car', 'טיפולים', 12), b('car', 'אגרת טסט', 12), b('car', 'ביטוח חובה', 12), b('car', 'מקיף או צד ג', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
     saving: 0, potM: { ev: 0, fix: 0 },
-    shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: 'דלק ותחב״צ', amount: 0 }],
+    shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: FUEL, amount: 0 }, { id: 'transit', name: 'תחבורה ציבורית', amount: 0 }],
     goals: [], learn: {}, base: null, cars: []
   };
 }
