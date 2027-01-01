@@ -110,6 +110,7 @@ test('קופת חשבונות קדימה', () => {
   const b = (amount, freq, due) => ({ id: due + amount, group: 'home', name: 'x', amount, freq, due }), f = { ...fam(), bills: [b(1200, 12, '2027-01-01'), b(600, 2, '2027-02-01')] }; // 100 + 300 בחודש
   assert.deepEqual(C.billsAhead(f, 400, '2027-01-15', 12), { need: 1000, when: '2027-01', lowAt: '2027-02' }); assert.equal(C.billsAhead(f, 1400, '2027-01-15', 12).need, 0); assert.equal(C.billsAhead({ ...f, bills: [] }, 0, '2027-01-15').need, 0);
 });
+test('סוג יעד לפי השם', async () => { const V = await import('../js/scenes.js'); for (const [n, k] of [['כיסוי מינוס', 'debt'], ['כיסוי המינוס בבנק', 'debt'], ['החזר הלוואה', 'debt'], ['חופשה ביוון', 'trip'], ['לונדון', 'trip'], ['בת מצווה לנגה', 'pay'], ['יישור שיניים', 'pay'], ['קרן חירום', 'keep'], ['טלסקופ', 'buy'], ['אופניים', 'buy']]) assert.equal(V.kindOf(n), k, n); });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);

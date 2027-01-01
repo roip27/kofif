@@ -166,7 +166,10 @@ export function setPct(list, i, v) {
 export function goalView(f, b, who, today) {
   const fund = b[fundKey(who)] || 0, live = goalsOf(f, who), raw = live.map((g) => Math.max(0, b['goal:' + g.id] || 0)), t = sum(raw, (x) => x), k = t > fund ? Math.max(0, fund) / t : 1;
   const items = live.map((g, i) => ({ g, have: r2(raw[i] * k) })), manual = live.length > 0 && live.every((g) => typeof g.pct === 'number') && live.some((g) => g.pct > 0), pct = manual ? toInts(live.map((g) => g.pct)) : suggest(items, today);
-  return { fund, manual, free: r2(Math.max(0, fund - t)), items: items.map((x, i) => ({ ...x, pct: pct[i], full: x.have >= x.g.target - 0.01 })) };
+  const out = items.map((x, i) => ({ ...x, pct: pct[i], full: x.have >= x.g.target - 0.01 })), open = out.filter((x) => !x.full);
+  // מי שמקבל הכול כבר התמלא: האחוזים שמוצגים הם של מי שבאמת יקבל עכשיו
+  if (open.length && !open.some((x) => x.pct > 0)) { const p = suggest(open, today); open.forEach((x, i) => { x.pct = p[i]; }); }
+  return { fund, manual, free: r2(Math.max(0, fund - t)), items: out };
 }
 // מחלק את הכסף שעוד לא שויך. יעד שהתמלא מפנה את החלק שלו לאחרים
 export function allot(f, b, who, today) {
