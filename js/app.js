@@ -301,7 +301,9 @@ function render() {
   const n = id && document.getElementById(id); if (n) { n.focus({ preventScroll: true }); if (val !== undefined && n.value !== val && n.type !== 'checkbox' && dirty === id) n.value = val; if (sel) try { n.setSelectionRange(...sel); } catch { /* שדה בלי סימון */ } }
 }
 let dirty = null, pend = 0;
-const later = () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(render); };
+// עדכון שמגיע באמצע לחיצה מחכה לסופה, אחרת הכפתור מתחלף מתחת לאצבע והלחיצה הולכת לאיבוד
+let down = 0; const later = () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => (Date.now() - down < 1500 ? setTimeout(later, 120) : render())); };
+addEventListener('pointerdown', () => { down = Date.now(); }, true); addEventListener('click', () => { down = 0; }, true); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => setTimeout(() => { down = 0; }, 60), true);
 
 // ---- פעולות ----
 const setPath = (path, v) => { const [k, ...r] = path.split('.'), o = structuredClone(D.fam[k]); if (!r.length) return S.patchFam({ [k]: v }); let x = o; for (const q of r.slice(0, -1)) x = x[q]; x[r.at(-1)] = v; S.patchFam({ [k]: o }); };
