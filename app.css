@@ -48,3 +48,5 @@ dialog{border:0;border-radius:28px;padding:20px;width:min(480px,calc(100vw - 24p
 .hline:disabled{opacity:1}
 .sums{display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:16px}.sums>:nth-last-child(-n+2){border-top:1px solid #ffffff55;padding-top:5px}
 .ok{display:inline-block;background:var(--mint);color:#0d4f4a;border-radius:12px;padding:2px 12px;font-weight:600;font-size:15px}
+.onbg2 .who{background:#fff}.onbg2 .who[aria-pressed=true]{background:var(--mint)}
+.sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin:0}.sub .mon{width:auto;margin-top:0}.est{min-height:32px;font-size:14px;color:var(--mut)}.est.on{color:#8a5a00}

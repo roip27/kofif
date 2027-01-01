@@ -43,6 +43,13 @@ export const homeRows = (lines) => { const on = (l) => l.amount || l.spent || l.
 export const carOf = (f, b) => (b.group === 'car' && f.cars?.length > 1 ? f.cars.find((c) => c.id === b.car) || f.cars[0] : null);
 export const billName = (f, b) => { const c = carOf(f, b); return c ? `${b.name}, ${c.name}` : b.name; };
 
+// משוער או מדויק. כל עוד לא סימנו: חשבון שלא מגיע כל חודש הוא הערכה, וחודשי הוא סכום קבוע
+export const isEst = (b) => b.est ?? b.freq > 1;
+// הסכום המתוכנן לפי מה ששולם בפועל: שנתי לפי הפעם האחרונה, אחרים לפי ממוצע של שנה לכל היותר
+export function learned(b, hist = b.hist || []) {
+  if (!hist.length) return null; const n = b.freq === 12 || !isEst(b) ? 1 : Math.max(2, Math.round(12 / b.freq)), last = hist.slice(-n); return { amount: Math.round(sum(last, (x) => x.a) / last.length), n: last.length };
+}
+
 export const isShared = (to) => to.startsWith('shared:');
 export const isPerson = (to) => to.startsWith('person:');
 export const isWeekly = (to) => isShared(to) || isPerson(to);

@@ -77,6 +77,10 @@ test('מי קנה', () => {
   for (const [t, to, sure] of [['קפה 16', 'person:a', true], ['מעיין קנתה קפה 16', 'person:b', true], ['מעין קפה 16', 'person:b', true], ['קפה 16 של מעיין', 'person:b', true], ['צעצוע לנגה 60', 'person:a', true], ['נעליים של נגה 200', 'person:a', true], ['נגה קנתה ארטיק 8', 'person:c', true], ['נוגה ארטיק 8', 'person:c', true], ['קפה 16 מהתקציב של נגה', 'person:c', true], ['מעיין קנתה בסופר 200', 'shared:super', true], ['גרביים 30', 'person:a', false], ['קפה עם מעיין 40', 'person:a', true]]) assert.deepEqual(u(t), [to, sure], t);
   assert.equal(P.understand('מעיין גרביים 30', f, 'a').cat, 'גרביים');
 });
+test('משוער ומדויק', () => {
+  assert.equal(C.isEst({ freq: 2 }), true); assert.equal(C.isEst({ freq: 1 }), false); assert.equal(C.isEst({ freq: 1, est: true }), true); assert.equal(C.isEst({ freq: 12, est: false }), false);
+  const h = [300, 400, 500, 600, 700, 800, 900].map((a) => ({ a })); assert.equal(C.learned({ freq: 2 }), null); assert.deepEqual(C.learned({ freq: 2, hist: h }), { amount: 650, n: 6 }); assert.deepEqual(C.learned({ freq: 12, hist: h }), { amount: 900, n: 1 }); assert.deepEqual(C.learned({ freq: 2, hist: h.slice(0, 1) }), { amount: 300, n: 1 }); assert.deepEqual(C.learned({ freq: 1, hist: h }), { amount: 900, n: 1 }); assert.equal(C.learned({ freq: 1, est: true, hist: h }).n, 7);
+});
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);
