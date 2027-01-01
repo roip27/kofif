@@ -38,3 +38,5 @@ dialog{border:0;border-radius:28px;padding:20px;width:min(480px,calc(100vw - 24p
 .nav button{flex:none;height:50px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:17px}.nav svg{margin:0}.nav .plus{order:9;margin-top:auto;justify-content:center}.brandbar{display:block;padding:0 6px 14px}.brandbar img{height:56px}
 .wide2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.wide2>.full{grid-column:1/-1}.narrow{max-width:640px}#toast{bottom:28px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.hline{display:block;width:100%;text-align:start;padding:4px 0;background:none}
+.hline:disabled{opacity:1}

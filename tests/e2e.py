@@ -71,6 +71,8 @@ try:
     # עריכה בשבוע סגור נחסמת
     a('go','history') if g.locator('[data-v=history]').count() else (a('go','week'),a('go','history'));g.locator('[data-a=edit]').last.click();assert 'נסגר' in g.inner_text('#dlg');g.click('#dlg [value=no]')
     g.reload();tick();g.wait_for_selector('.gauge')
+    a('go','week');a('person','home');snap('05a-home');a('addshared');snap('05b-add');g.click('#dlg [value="i:transit:תחבורה ציבורית"]');tick();snap('05c-line');g.fill('#dlg [name=amount]','60');g.check('#dlg [name=roll]');g.click('#dlg [value=save]');tick();assert 'תחבורה ציבורית' in g.inner_text('main');snap('05d-home')
+    a('line','transit');assert g.input_value('#dlg [name=amount]')=='60' and g.is_checked('#dlg [name=roll]');g.click('#dlg [value=rm]');tick();assert 'תחבורה ציבורית' not in g.inner_text('main')
     a('go','quick');g.fill('#qtext','קפה');ver[0]='next';g.clock.run_for(130000);assert g.input_value('#qtext')=='קפה' # לא באמצע הקלדה
     g.fill('#qtext','');a('go','budget');g.clock.run_for(6000);g.wait_for_timeout(800);tick();g.wait_for_selector('main');assert 'לאן הולך' in g.inner_text('h1');a('go','family');assert 'קופיף next' in g.inner_text('main'),g.inner_text('main')[-80:]
     for w,h in [(320,640),(1280,800)]:
