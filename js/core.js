@@ -162,6 +162,19 @@ export function upcoming(f, today, days = 45) {
   return f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due && b.due <= end).sort((a, b) => (a.due < b.due ? -1 : 1));
 }
 
+// ---- תשלומים ומשכורות ----
+// קנייה בתשלומים: כל תשלום הוא הוצאה בתאריך שלו. העיגול נכנס לראשון
+export function installments(t, n) {
+  const each = Math.floor((t.amount / n) * 100) / 100; return Array.from({ length: n }, (_, k) => ({ ...t, id: k ? `${t.id}-p${k + 1}` : t.id, amount: k ? each : r2(t.amount - each * (n - 1)), date: addMonths(t.date, k), inst: { g: t.id, i: k + 1, n, total: t.amount } }));
+}
+// day: היום בחודש שבו ההכנסה נכנסת, '0' כשאין יום קבוע (שואלים בסוף החודש), ריק כשלא רוצים שישאלו
+export function payDue(f, today) {
+  const m0 = today.slice(0, 8) + '01', out = [];
+  for (const m of [addMonths(m0, -1), m0]) for (const x of f.incomes) { if (!x.amount || !x.day) continue; const last = addDays(addMonths(m, 1), -1), d = Number(x.day), at = d && m.slice(0, 8) + String(d).padStart(2, '0') < last ? m.slice(0, 8) + String(d).padStart(2, '0') : last; if (at >= f.start && at <= today && f.paid?.[x.id]?.[m.slice(0, 7)] === undefined) out.push({ x, month: m.slice(0, 7), at }); }
+  return out;
+}
+export const lowest = (f, id, n = 3) => { const l = Object.entries(f.paid?.[id] || {}).sort().slice(-n).map(([, a]) => a); return l.length < n ? null : Math.min(...l); };
+
 // ---- סיכום שבוע וגיבוי ----
 export function recap(f, txs, weeks, start, today) {
   const view = (s) => weekView(f, txs, weeks, s, today), w = view(start), prev = addDays(start, -7), by = {}; for (const t of w.txs) if (t.kind === 'out') by[t.to] = (by[t.to] || 0) + t.amount;
@@ -231,7 +244,7 @@ export function average(weeks, n = 8, who = null) {
 
 // אותה הוצאה שנרשמה פעמיים: אותו סכום, יומיים לכל היותר, ממקור אחר או מאדם אחר
 export function findDuplicate(t, txs) {
-  return txs.find((x) => x.kind === 'out' && x.id !== t.id && Math.abs(x.amount - t.amount) < 0.01 && Math.abs(daysBetween(x.date, t.date)) <= 2 && !(x.notDup || []).includes(t.sig || t.id)
+  return txs.find((x) => x.kind === 'out' && x.id !== t.id && Math.abs((x.inst?.i === 1 ? x.inst.total : x.amount) - t.amount) < 0.01 && Math.abs(daysBetween(x.date, t.date)) <= 2 && !(x.notDup || []).includes(t.sig || t.id)
     && ((x.src === 'sms') !== (t.src === 'sms') || (t.src === 'sms' && x.sig === t.sig) || (t.src !== 'sms' && x.by !== t.by && x.to === t.to && x.date === t.date))) || null;
 }
 
