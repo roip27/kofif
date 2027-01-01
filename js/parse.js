@@ -32,6 +32,13 @@ export function amountOf(text, needMoney) {
   return all.length ? num(all[all.length - 1][1]) : wordsToNumber(t);
 }
 
+// "3 שעות", "שעתיים", "שעה וחצי": משך זמן ולא מחיר
+const HOURS = /(?:^|\s)[לבו]?-?(?:(שעתיים|שעה)|(\d+(?:\.\d+)?|[א-ת]+)(\s+וחצי)?\s+שעות)(\s+וחצי)?(?=$|[\s,.])/;
+export function hoursOf(text) {
+  const m = norm(text).match(HOURS); if (!m) return 0; const w = (m[2] || '').replace(/^ל(?=.{3,})/, '');
+  const n = m[1] ? (m[1] === 'שעה' ? 1 : 2) : Number(w) || WORDS[w] || 0; return n ? n + (m[3] || m[4] ? 0.5 : 0) : 0;
+}
+
 const CATS = [
   ['fix', 'תיקון בבית', ['תיקון', 'תיקנו', 'טכנאי', 'אינסטלטור', 'חשמלאי', 'מקרר', 'מזגן', 'מכונת כביסה', 'מדיח', 'תנור', 'דוד', 'שיפוצניק', 'הנדימן', 'מחסני חשמל', 'טמבור']],
   ['ev', 'אירוע ומתנה', ['חתונה', 'מתנה', 'בר מצווה', 'בת מצווה', 'ברית', 'בריתה', 'יום הולדת', 'אירוע', 'חינה']],
@@ -45,6 +52,8 @@ const CATS = [
 ];
 // קטגוריות משותפות שלא לכל משפחה יש. בלי הקטגוריה, ההוצאה הולכת לחלופה
 const EXTRA = [
+  ['clean', 'super', 'עוזרת בית', ['עוזרת', 'עוזר בית', 'מנקה', 'ניקיון', 'נקיון']],
+  ['transit', 'car', 'תחבורה ציבורית', ['רכבת', 'אוטובוס', 'רב קו', 'רבקו', 'תחבורה ציבורית', 'חופשי חודשי', 'מטרונית']],
   ['kids', 'me', 'לילדים', ['צעצוע', 'צעצועים', 'לגו', 'בובה', 'משחק', 'משחקים', 'חיתולים', 'מטרנה', 'ציוד לגן']],
   ['health', 'super', 'בריאות', ['תרופה', 'תרופות', 'בית מרקחת', 'סופר פארם', 'רופא', 'רופאה', 'רופא שיניים', 'משקפיים']],
   ['pets', 'super', 'חיות מחמד', ['וטרינר', 'אוכל לכלב', 'אוכל לחתול', 'אוכל לדגים']],
@@ -64,7 +73,9 @@ const byCar = (fam, ts, list) => { const named = list.filter((b) => { const c = 
 // fam: התקציב. me: מזהה האדם שמדווח
 export function understand(text, fam, me, label) {
   const ts = toks(label || text), key = keyOf(label || text), mine = 'person:' + me;
-  const pick = (to, cat, more) => ({ amount: amountOf(text, !!label), to, cat, key, sure: true, ...more });
+  // שעות בלי סכום: לפי המחיר לשעה של הקטגוריה
+  const h = label ? 0 : hoursOf(text), cost = (to) => (h ? amountOf(norm(text).replace(HOURS, ' ')) || Math.round(h * (fam.shared.find((s) => 'shared:' + s.id === to)?.rate || 0)) : amountOf(text, !!label));
+  const pick = (to, cat, more) => ({ amount: cost(to), hours: h, to, cat, key, sure: true, ...more });
   const ok = (to) => (to.startsWith('shared:') ? fam.shared.some((s) => 'shared:' + s.id === to) : to.startsWith('person:') ? fam.people.some((p) => 'person:' + p.id === to) : true);
   const L = key && Object.hasOwn(fam.learn || {}, key) ? fam.learn[key] : null;
   if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
@@ -76,6 +87,7 @@ export function understand(text, fam, me, label) {
   if (has(ts, 'מתנה') && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(mine, 'מתנה לילדים');
   const bill = fam.bills.filter((b) => b.name && (has(ts, b.name) || (b.name.includes(' או ') && b.name.split(' או ').some((n) => has(ts, n))))).sort((a, b) => b.name.length - a.name.length)[0];
   if (bill) { const m = bill.group === 'car' ? byCar(fam, ts, fam.bills.filter((b) => b.group === 'car' && b.name === bill.name)) : { b: bill, sure: true }; return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
+  const help = !ok('shared:clean') && any(ts, EXTRA[0][3]) && fam.bills.find((b) => /עוזרת|ני?קיון/.test(b.name)); if (help) return pick('bills', help.name, { billId: help.id });
   for (const [id, alt, cat, list] of EXTRA) if (any(ts, list)) { const to = ok('shared:' + id) ? 'shared:' + id : alt === 'me' ? mine : ok('shared:' + alt) ? 'shared:' + alt : null; if (to) return pick(to, cat); }
   const line = fam.shared.find((s) => s.name && has(ts, s.name)); if (line) return pick('shared:' + line.id, line.name);
   for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' || (to === 'fun' && !fam.shared.some((s) => s.id === 'fun' && s.amount > 0)) ? mine : to === 'fun' ? 'shared:fun' : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }

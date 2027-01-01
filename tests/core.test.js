@@ -50,6 +50,16 @@ test('משפטים', () => {
   f.bills.push({ id: 'q', group: 'kids', name: 'שיעורים פרטיים', amount: 400, freq: 1, due: '' }); assert.equal(u('שיעורים פרטיים 150')[1], 'bills'); assert.equal(u('משחק שולחן 50')[1], 'shared:kids');
   f.learn.גרביים = { to: 'person:c', cat: 'גרביים' }; assert.equal(P.understand('גרביים 30', f, 'a').to, 'person:c'); assert.equal(P.understand('constructor 5', f, 'a').to, 'person:a');
 });
+test('עוזרת בית: שעות, שבוע בלי, שבוע כפול', () => {
+  const f = fam(); f.shared.push({ id: 'clean', name: 'עוזרת בית', amount: 120, rate: 60, roll: true });
+  for (const [t, n] of [['עוזרת 3 שעות', 180], ['עוזרת שעתיים', 120], ['העוזרת באה ל4 שעות', 240], ['עוזרת שלוש שעות', 180], ['עוזרת שעתיים וחצי', 150], ['עוזרת 3 וחצי שעות', 210], ['עוזרת 200 ל-3 שעות', 200], ['עוזרת 3 שעות 190 שקל', 190], ['עוזרת 250', 250], ['ניקיון שעה', 60]]) { const r = P.understand(t, f, 'a'); assert.deepEqual([r.to, r.amount], ['shared:clean', n], t); }
+  const u = (t) => P.understand(t, f, 'a'); assert.equal(u('חניה 3 שעות 20').amount, 20); assert.equal(u('חניה 3 שעות').amount, 0); assert.equal(u('רכבת 30').to, 'shared:car'); f.shared.push({ id: 'transit', name: 'תחבורה ציבורית', amount: 50 }); assert.equal(u('רכבת 30').to, 'shared:transit'); assert.equal(u('דלק 200').to, 'shared:car'); f.shared.pop();
+  const out = (d, to, amount) => ({ id: d + to, kind: 'out', date: d, to, amount }), v = (txs, w, s) => C.weekView(f, txs, w, s, '2027-02-01'), home = (x) => x.rows[0];
+  const w1 = v([out('2027-01-04', 'shared:super', 1200)], {}, '2027-01-03'), c1 = C.closing(w1, null); assert.deepEqual(c1.roll, { clean: 120 }); assert.equal(c1.under + 120, w1.left);
+  const W = { '2027-01-03': c1 }, w2 = v([out('2027-01-11', 'shared:clean', 240)], W, '2027-01-10'), l = w2.lines.find((x) => x.id === 'clean'); assert.deepEqual([l.budget, l.spent, home(w2).budget], [240, 240, 1640]); assert.deepEqual(C.closing(w2, null).roll, {});
+  assert.deepEqual(C.closing(v([out('2027-01-04', 'shared:super', 1480)], {}, '2027-01-03'), null).roll, { clean: 40 }); assert.deepEqual(C.closing(v([out('2027-01-04', 'shared:super', 1700)], {}, '2027-01-03'), 'save').roll, {});
+  f.shared.pop(); assert.equal(home(v([], W, '2027-01-10')).budget, 1520); // קטגוריה שנמחקה: הכסף חוזר לבית ולא נעלם
+});
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);

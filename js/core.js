@@ -38,27 +38,33 @@ export const groupOf = (to) => (isShared(to) ? 'home' : to.slice(7));
 export const factor = (f, start) => (start === weekOf(f.start) ? (7 - daysBetween(start, f.start)) / 7 : 1);
 
 export function weekView(f, txs, weeks, start, today) {
-  const end = addDays(start, 6), k = factor(f, start), carry = weeks[addDays(start, -7)]?.carry || {};
+  const end = addDays(start, 6), k = factor(f, start), prev = weeks[addDays(start, -7)], carry = prev?.carry || {}, kept = prev?.roll || {};
   const snap = weeks[start]?.budgets;
   const mine = txs.filter((t) => t.kind === 'out' && isWeekly(t.to) && t.date >= start && t.date <= end);
-  const row = (id, name, base) => {
-    const budget = snap && id in snap ? snap[id] : Math.round(base * k) - (carry[id] || 0);
+  const row = (id, name, base, more = 0) => {
+    const budget = snap && id in snap ? snap[id] : r2(Math.round(base * k) - (carry[id] || 0) + more);
     const spent = r2(sum(mine.filter((t) => groupOf(t.to) === id), (t) => t.amount));
     return { id, name, budget, spent, left: r2(budget - spent), carry: carry[id] || 0 };
   };
-  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount)), ...f.people.map((p) => row(p.id, p.name, p.amount))];
-  const lines = f.shared.map((s) => ({ ...s, budget: Math.round(s.amount * k), spent: r2(sum(mine.filter((t) => t.to === 'shared:' + s.id), (t) => t.amount)) }));
+  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount), sum(Object.values(kept), (x) => x)), ...f.people.map((p) => row(p.id, p.name, p.amount))];
+  const lines = f.shared.map((s) => ({ ...s, kept: kept[s.id] || 0, budget: r2(Math.round(s.amount * k) + (kept[s.id] || 0)), spent: r2(sum(mine.filter((t) => t.to === 'shared:' + s.id), (t) => t.amount)) }));
   const daysLeft = today < start ? 7 : today > end ? 0 : 7 - daysBetween(start, today);
   const span = Math.round(7 * k);
   return { start, end, rows, lines, txs: mine, daysLeft, pace: Math.min(1, Math.max(0, daysLeft - 1) / span), budget: sum(rows, (x) => x.budget), left: r2(sum(rows, (x) => x.left)), closed: !!weeks[start], ended: today > end };
 }
 
+// הוצאה שלא מגיעה בכל שבוע (roll): מה שנשאר בה מחכה לשבוע הבא ולא עובר לחיסכון. אף פעם לא יותר ממה שבאמת נשאר לבית
+export function keep(view) {
+  const room = Math.max(0, view.rows.find((x) => x.id === 'home')?.left || 0), lines = view.lines.filter((l) => l.roll && l.budget > l.spent), want = sum(lines, (l) => l.budget - l.spent), part = want > room ? room / want : 1;
+  return Object.fromEntries(lines.map((l) => [l.id, Math.floor((l.budget - l.spent) * part * 100) / 100]).filter(([, n]) => n > 0));
+}
+
 // סגירת שבוע. cover: 'save' מכסה חריגה ממה שנחסך, 'next' מהתקציב של השבוע הבא
 export function closing(view, cover) {
-  const under = r2(sum(view.rows, (x) => Math.max(0, x.left))), over = r2(sum(view.rows, (x) => Math.max(0, -x.left)));
+  const roll = keep(view), under = r2(sum(view.rows, (x) => Math.max(0, x.left)) - sum(Object.values(roll), (x) => x)), over = r2(sum(view.rows, (x) => Math.max(0, -x.left)));
   const carry = {};
   if (cover === 'next') for (const x of view.rows) if (x.left < 0) carry[x.id] = -x.left;
-  return { under, over, net: cover === 'next' ? under : r2(under - over), carry, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
+  return { under, over, net: cover === 'next' ? under : r2(under - over), carry, roll, budgets: Object.fromEntries(view.rows.map((x) => [x.id, x.budget])), cover: over ? cover : null };
 }
 
 export function openWeeks(f, weeks, today) {

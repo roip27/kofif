@@ -39,10 +39,10 @@ try:
     a('addbill','home');snap('02h-add');g.click('#dlg [value="i:1:ועד בית"]');tick();assert g.locator('input[value="ועד בית"]').count()==1;a('addbill','home');assert g.locator('#dlg [value="i:1:ועד בית"]').count()==0;g.fill('#dlg [name=name]','בריכה');g.keyboard.press('Enter');tick();assert g.locator('input[value="בריכה"]').count()==1
     a('go','pots');assert 'החודש' in g.inner_text('main');snap('02i-pots');a('go','budget')
     a('acc','car');assert g.locator('[data-a=carlist]').count()==0 and g.locator('input[value="ביטוח חובה"]').count()==1;snap('02j-car')
-    g.fill('input[aria-label="ביטוח חובה"]','1500');g.keyboard.press('Enter');tick();a('addcar');g.fill('#dlg [name=old]','מאזדה');g.fill('#dlg [name=name]','טויוטה');snap('02l-addcar');g.click('#dlg [value=ok]');tick()
+    g.fill('input[aria-label="ביטוח חובה"]','1500');g.keyboard.press('Enter');tick();snap('02k-onecar');g.fill('#f-car','מאזדה');g.keyboard.press('Enter');tick();assert g.locator('[data-a=car]').inner_text()=='מאזדה';a('addcar');g.fill('#dlg [name=name]','טויוטה');snap('02l-addcar');g.click('#dlg [value=ok]');tick()
     assert g.locator('input[aria-label="ביטוח חובה"]').count()==1 and g.input_value('input[aria-label="ביטוח חובה"]')=='';g.fill('input[aria-label="ביטוח חובה"]','1800');g.keyboard.press('Enter');tick();snap('02m-cars')
     i=g.locator('select[aria-label="החודש הבא של ביטוח חובה"]');i.select_option('2027-02-01');tick();assert '275 ₪' in g.inner_text('[data-v=car]');g.locator('[data-a=car]').first.click();tick();assert g.input_value('input[aria-label="ביטוח חובה"]')=='1,500' and i.input_value()==''
-    a('go','pots');assert 'ביטוח חובה, טויוטה' in g.inner_text('main');a('go','budget');g.locator('[data-a=car]').nth(1).click();tick();a('editmode');snap('02n-caredit');a('rmcar');g.click('#dlg [value=yes]');tick();assert g.locator('[data-a=car]').count()==0 and g.input_value('input[aria-label="ביטוח חובה"]')=='1,500'
+    a('go','pots');assert 'ביטוח חובה, טויוטה' in g.inner_text('main');a('go','budget');g.locator('[data-a=car]').nth(1).click();tick();a('editmode');snap('02n-caredit');a('rmcar');g.click('#dlg [value=yes]');tick();assert g.locator('[data-a=car]').count()==1 and g.input_value('input[aria-label="ביטוח חובה"]')=='1,500'
     g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.carKeep=d.fam.bills;d.fam.bills=d.fam.bills.filter(b=>b.group!='car').concat({id:'oc',group:'ins',name:'ביטוח רכב',amount:3600,freq:12,due:'2027-05-10'});localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','budget');a('acc','car');snap('02k-carold');a('carlist')
     cb=[x for x in g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.bills") if x['group']=='car'];assert [(x['name'],x['amount'],x['due']) for x in cb]==[('ביטוח רכב',3600,'2027-05-10'),('טיפולים',0,''),('אגרת טסט',0,''),('ביטוח חובה',0,'')],cb
     g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.bills=d.fam.bills.filter(b=>b.group!='car');localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','budget')
@@ -50,7 +50,9 @@ try:
     for k,v in [('saving',3000),('potM.ev',600),('potM.fix',550)]: g.fill(f'[data-c="{k}"]',str(v));g.keyboard.press('Enter');tick()
     a('go','split')
     for k,v in [('shared.0',1150),('shared.1',250),('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
-    a('where');snap('03b-where');g.click('#dlg [value=no]');a('addshared');g.click('#dlg [value="i:kids:ילדים"]');tick();assert g.locator('input[value="ילדים"]').count()==1;snap('03c-kids');a('rmshared','kids');assert g.locator('input[value="ילדים"]').count()==0
+    a('where');snap('03b-where');g.click('#dlg [value=no]');a('addshared');g.click('#dlg [value="i:clean:עוזרת בית"]');tick();g.fill('#dlg [name=rate]','60');g.fill('#dlg [name=hours]','3');snap('03d-clean');g.click('#dlg [value="0.75"]');tick();assert g.input_value('[data-c="shared.2.amount"]')=='135';snap('03e-split')
+    a('go','quick');g.fill('#qtext','עוזרת 3 שעות');tick();assert '180 ₪' in g.inner_text('#result');snap('03f-quick');g.fill('#qtext','');a('go','budget');a('go','split');g.fill('[data-c="shared.2.amount"]','0');g.keyboard.press('Enter');tick();a('rmshared','clean')
+    a('addshared');g.click('#dlg [value="i:kids:ילדים"]');tick();assert g.locator('input[value="ילדים"]').count()==1;snap('03c-kids');a('rmshared','kids');assert g.locator('input[value="ילדים"]').count()==0
     snap('03-split');a('go','week');snap('04-week0')
     def say(t): a('go','quick');g.fill('#qtext',t);tick()
     say('קניתי קפה ב־16 שקל');snap('05-quick');a('save');snap('06-saved');assert 'נשארו 484 ₪ בתקציב של אבא' in g.inner_text('#result'),g.inner_text('#result')
