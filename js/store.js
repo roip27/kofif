@@ -45,6 +45,7 @@ export const setSecret = (id, t) => be().secret(id, t);
 export const setMe = (id) => be().setMe(id);
 export const createLocal = (f, me) => local.create(f, me);
 export const wipeLocal = () => { localStorage.removeItem(KEY); };
+const dropBaks = () => localStorage.removeItem('kofif.bak'); // העותקים שייכים למשפחה, לא למי שייכנס אחר כך
 export const localCopy = () => load(KEY, null);
 
 function dropFam() { stops.forEach((s) => s()); stops = []; boxStop(); }
@@ -137,7 +138,7 @@ export function signIn() {
 export async function signOut() {
   await Promise.race([pushOff(), new Promise((r) => setTimeout(r, 3000))]);
   await Promise.race([F.waitForPendingWrites(db), new Promise((r) => setTimeout(r, 4000))]); // קודם שולחים מה שעוד לא נשלח
-  famStop?.(); famStop = null; dropFam(); await A.signOut(auth);
+  famStop?.(); famStop = null; dropFam(); dropBaks(); await A.signOut(auth);
   try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { console.warn(e); } // שלא יישארו נתונים במכשיר
   location.reload();
 }

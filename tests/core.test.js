@@ -120,11 +120,6 @@ test('פנסיה לעוזרת היא חשבון שנתי', () => {
   assert.deepEqual(u('פנסיה לעוזרת 1500'), ['bills', null, false]); f.bills.push({ id: 'pn', group: 'home', name: 'פנסיה לעוזרת', amount: 1500, freq: 12, due: '' }); assert.deepEqual(u('שילמתי פנסיה לעוזרת 1500'), ['bills', 'pn', true]); assert.deepEqual(u('עוזרת 180'), ['shared:clean', null, true].map((x, i) => (i === 1 ? undefined : x)));
   f.shared.pop(); assert.notEqual(u('עוזרת 180')[1], 'pn');
 });
-test('עץ הבננות: עד איזה יום מספיק', async () => {
-  const { bananas } = await import('../js/tree.js'), w = { start: '2027-01-03' }, go = (left, budget, day, start = '2027-01-01') => { const t = bananas({ left, budget }, w, start, day); return [t.state, t.say, t.list.map((x) => (x.k === 'off' ? '-' : x.v > 0.98 ? (x.k === 'saved' ? 'S' : 'F') : x.v > 0.02 ? 'h' : '.')).join('')]; };
-  assert.deepEqual(go(700, 700, '2027-01-03'), ['good', 'מספיק עד סוף השבוע', 'FFFFFFF']); assert.deepEqual(go(300, 700, '2027-01-06'), ['fast', 'מספיק עד יום שישי', '...FFF.']); assert.deepEqual(go(600, 700, '2027-01-06'), ['good', 'מספיק, ונחסכו יומיים', '.SSFFFF']); assert.deepEqual(go(-20, 700, '2027-01-06'), ['over', 'נגמר, ויש חריגה', '.......']); assert.deepEqual(go(50, 700, '2027-01-06'), ['fast', 'מספיק עד יום רביעי, היום', '...h...']); assert.deepEqual(go(0, 0, '2027-01-06')[0], 'none');
-  assert.deepEqual(go(200, 200, '2027-01-08', '2027-01-08'), ['good', 'מספיק עד סוף השבוע', '-----FF']);
-});
 test('בננות: כל אחת תקציב של יום', async () => { const { days } = await import('../js/apes.js'), sum = (l) => l.reduce((a, x) => a + x, 0);
   assert.deepEqual(days(350, 700), [1, 1, 1, 0.5, 0, 0, 0]); assert.equal(sum(days(700, 700)), 7); assert.equal(sum(days(-50, 700)), 0); assert.equal(days(-50, 700).length, 7); assert.deepEqual(days(200, 200, 2), [1, 1]); assert.deepEqual(days(0, 0), []); assert.deepEqual(days(698, 700), [1, 1, 1, 1, 1, 1, 1]); });
 test('חריגה: בננה על הפנים, ורק בחריגה', async () => { const { ape, den, mark, splat } = await import('../js/apes.js');
@@ -144,6 +139,10 @@ test('תיקונים: מעל התקרה עובר ליעדים, ותיקון ממ
   assert.deepEqual(C.fixPart(f, x.filter((d) => d.id !== 'dep-2027-03'), '2027-03-01'), { fix: 200, fund: 200 }); assert.equal(C.monthsToFull(700, 1000, 400), 1); assert.equal(C.monthsToFull(1000, 1000, 400), 0); });
 test('ממוצע מהקופה רק אחרי שלושה חודשים מלאים', () => { const f = { start: '2027-01-10' }, o = (date, amount, cat = '') => ({ kind: 'out', to: 'fix', date, amount, cat }), l = [o('2027-01-15', 5000), o('2027-02-03', 900), o('2027-04-20', 600), o('2027-04-21', 9000, 'קופה'), o('2027-05-02', 800)];
   assert.equal(C.potSpend(f, l, 'fix', '2027-04-28'), null); assert.deepEqual(C.potSpend(f, l, 'fix', '2027-05-05'), { n: 3, avg: 500 }); });
+test('סיכום שבוע: כמה יצא, על מה, ורצף', () => { const f = { ...fam(), start: '2026-12-13' }, o = (date, to, amount) => ({ id: date + to, kind: 'out', date, to, amount }), txs = [o('2026-12-14', 'shared:super', 300), o('2026-12-21', 'shared:super', 500), o('2026-12-28', 'shared:super', 350), o('2026-12-29', 'person:a', 20)], weeks = { '2026-12-13': {}, '2026-12-20': {} };
+  let x = C.recap(f, txs, weeks, '2026-12-27', '2027-01-03'); assert.deepEqual([x.top.to, x.top.sum, x.diff, x.streak, x.over.length], ['shared:super', 350, -130, 3, 0]);
+  x = C.recap(f, [...txs, o('2026-12-30', 'person:a', 99999)], weeks, '2026-12-27', '2027-01-03'); assert.equal(x.streak, 0); assert.equal(x.over.length, 1); });
+test('גיבוי: רק קובץ שלנו ורק של המשפחה הזו', () => { const ok = { app: 'kofif', v: 1, fam: { people: [{ id: 'a' }], bills: [] }, txs: [], weeks: {} }; assert.equal(C.badBackup(ok, { u: 'a' }), ''); assert.ok(C.badBackup(ok, { u: 'z' })); assert.ok(C.badBackup(null)); assert.ok(C.badBackup({ ...ok, txs: 5 })); });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);

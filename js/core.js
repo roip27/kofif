@@ -79,7 +79,7 @@ export function weekView(f, txs, weeks, start, today) {
   const lines = f.shared.map((s) => ({ ...s, kept: kept[s.id] || 0, budget: r2(Math.round(s.amount * k) + (kept[s.id] || 0)), spent: r2(sum(mine.filter((t) => t.to === 'shared:' + s.id), (t) => t.amount)) }));
   const daysLeft = today < start ? 7 : today > end ? 0 : 7 - daysBetween(start, today);
   const span = Math.round(7 * k);
-  return { start, end, rows, lines, txs: mine, daysLeft, pace: Math.min(1, Math.max(0, daysLeft - 1) / span), budget: sum(rows, (x) => x.budget), left: r2(sum(rows, (x) => x.left)), closed: !!weeks[start], ended: today > end };
+  return { start, end, rows, lines, txs: mine, daysLeft, pace: Math.min(1, Math.max(0, daysLeft - 1) / span), budget: sum(rows, (x) => x.budget), spent: r2(sum(rows, (x) => x.spent)), left: r2(sum(rows, (x) => x.left)), closed: !!weeks[start], ended: today > end };
 }
 
 // הוצאה שלא מגיעה בכל שבוע (roll): מה שנשאר בה מחכה לשבוע הבא ולא עובר לחיסכון. אף פעם לא יותר ממה שבאמת נשאר לבית
@@ -160,6 +160,18 @@ export const billEffect = (bill, amount) => (bill && bill.freq === 1 ? r2(amount
 export function upcoming(f, today, days = 45) {
   const end = addDays(today, days);
   return f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due && b.due <= end).sort((a, b) => (a.due < b.due ? -1 : 1));
+}
+
+// ---- סיכום שבוע וגיבוי ----
+export function recap(f, txs, weeks, start, today) {
+  const view = (s) => weekView(f, txs, weeks, s, today), w = view(start), prev = addDays(start, -7), by = {}; for (const t of w.txs) if (t.kind === 'out') by[t.to] = (by[t.to] || 0) + t.amount;
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0], over = w.rows.filter((r) => r.left < -0.5); let streak = over.length ? 0 : 1;
+  if (streak) for (let s = prev; weeks[s] && streak < 52 && view(s).rows.every((r) => r.left >= -0.5); s = addDays(s, -7)) streak++;
+  return { top: top ? { to: top[0], sum: r2(top[1]) } : null, over, streak, diff: weeks[prev] && factor(f, prev) === 1 && factor(f, start) === 1 ? r2(w.spent - view(prev).spent) : null };
+}
+export function badBackup(b, links = {}) {
+  if (b?.app !== 'kofif' || b.v !== 1 || !Array.isArray(b.fam?.people) || !Array.isArray(b.fam.bills) || !Array.isArray(b.txs) || typeof b.weeks !== 'object' || !b.weeks) return 'זה לא קובץ גיבוי של קופיף';
+  return Object.values(links).some((id) => id && !b.fam.people.some((p) => p.id === id)) ? 'הגיבוי הזה של משפחה אחרת' : '';
 }
 
 // ---- אירועים ותיקונים ----

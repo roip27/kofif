@@ -1,5 +1,5 @@
 // קודם מהרשת, כדי שכל עדכון יגיע מיד. בלי רשת: מהעותק השמור
-const C = 'kofif-4', CORE = ['./', 'app.css', 'js/app.js', 'js/core.js', 'js/parse.js', 'js/scenes.js', 'js/tree.js', 'js/apes.js', 'data/emoji-he.json', 'js/store.js', 'js/config.js', 'brand/mark.svg', 'brand/logo.svg', 'fonts/fredoka-hebrew-wght-normal.woff2', 'fonts/fredoka-latin-wght-normal.woff2', 'icons/icon-192.png', 'manifest.webmanifest'];
+const C = 'kofif-5', CORE = ['./', 'app.css', 'js/app.js', 'js/core.js', 'js/parse.js', 'js/scenes.js', 'js/apes.js', 'data/emoji-he.json', 'js/store.js', 'js/config.js', 'brand/mark.svg', 'brand/logo.svg', 'fonts/fredoka-hebrew-wght-normal.woff2', 'fonts/fredoka-latin-wght-normal.woff2', 'icons/icon-192.png', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(C).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('kofif-') && x !== C).map((x) => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener('fetch', (e) => {
