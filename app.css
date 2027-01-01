@@ -51,3 +51,4 @@ dialog{border:0;border-radius:28px;padding:20px;width:min(480px,calc(100vw - 24p
 .onbg2 .who{background:#fff}.onbg2 .who[aria-pressed=true]{background:var(--mint)}
 .sub{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;margin:0}.sub .mon{width:auto;margin-top:0}.est{min-height:32px;font-size:14px;color:var(--mut)}.est.on{color:#8a5a00}
 .who small{font-size:13px;font-weight:600}
+.rng{width:100%;min-height:44px;padding:0;background:none;accent-color:var(--teal)}

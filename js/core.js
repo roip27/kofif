@@ -114,10 +114,12 @@ export function balances(f, txs, weeks) {
   const b = { bills: 0, ev: 0, fix: 0, fund: 0, ...(f.base || {}) }, from = f.base?.date || '';
   for (const t of txs) {
     if (t.date < from) continue;
+    for (const [g, n] of Object.entries(t.al || {})) b['goal:' + g] = (b['goal:' + g] || 0) + n;
+    if (t.kind === 'al') continue;
     if (t.kind === 'move') { b[t.from] = (b[t.from] || 0) - t.amount; b[t.to] = (b[t.to] || 0) + t.amount; } else if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; }
     else if (!isWeekly(t.to)) b[t.to] = (b[t.to] || 0) + (t.kind === 'in' ? t.amount : -(t.eff ?? t.amount));
   }
-  for (const [s, w] of Object.entries(weeks)) if (s >= from) { b.fund += w.net; for (const [id, n] of Object.entries(w.own || {})) b['fund:' + id] = (b['fund:' + id] || 0) + n; }
+  for (const [s, w] of Object.entries(weeks)) if (s >= from) { for (const [g, n] of Object.entries(w.al || {})) b['goal:' + g] = (b['goal:' + g] || 0) + n; b.fund += w.net; for (const [id, n] of Object.entries(w.own || {})) b['fund:' + id] = (b['fund:' + id] || 0) + n; }
   // מי שכבר לא במשפחה: מה שחסך עובר לקופה המשפחתית
   for (const k of Object.keys(b)) if (k.startsWith('fund:') && !f.people.some((p) => 'fund:' + p.id === k)) { b.fund += b[k]; delete b[k]; }
   return Object.fromEntries(Object.entries(b).filter(([k]) => k !== 'date').map(([k, n]) => [k, r2(n)]));
@@ -139,16 +141,34 @@ export function upcoming(f, today, days = 45) {
   return f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due && b.due <= end).sort((a, b) => (a.due < b.due ? -1 : 1));
 }
 
-// חלוקת קופת המותרות בין היעדים לפי משקל. מה שעודף ביעד שהתמלא עובר לאחרים
-export function goalShares(goals, fund) {
-  const live = goals.filter((g) => !g.done), got = Object.fromEntries(live.map((g) => [g.id, 0]));
-  let left = Math.max(0, fund), open = live.filter((g) => g.target > 0);
-  while (left > 0.5 && open.length) {
-    const w = sum(open, (g) => g.weight || 1), part = left; left = 0;
-    for (const g of open) { const give = (part * (g.weight || 1)) / w, can = Math.min(give, g.target - got[g.id]); got[g.id] += can; left += give - can; }
-    open = open.filter((g) => g.target - got[g.id] > 0.01);
+// ---- יעדים ----
+// לכל יעד יש כסף משלו (goal:מזהה), והוא נשאר שלו גם כשמשנים את החלוקה. מה שבקופה ועוד לא שויך הוא free
+export const fundKey = (who) => (who ? 'fund:' + who : 'fund');
+export const goalsOf = (f, who) => f.goals.filter((g) => !g.done && (f.people.some((p) => p.id === g.who) ? g.who : null) === (who || null));
+const toInts = (list) => { const t = sum(list, (x) => x) || 1, raw = list.map((x) => (x * 100) / t), out = raw.map(Math.floor); let left = 100 - sum(out, (x) => x); for (const [i] of raw.map((x, k) => [k, x - Math.floor(x)]).sort((a, b) => b[1] - a[1])) if (left-- > 0) out[i]++; return out; };
+// כמה צריך בשבוע כדי להגיע בזמן. יעד בלי תאריך הוא לטווח רחוק: שנתיים
+export const needOf = (g, have, today) => Math.max(0, g.target - have) / (g.due ? Math.max(1, daysBetween(today, g.due) / 7) : 104);
+export function suggest(items, today) { // items: [{ g, have }]
+  const need = items.map((x) => needOf(x.g, x.have, today)), t = sum(need, (x) => x); return t ? toInts(need.map((n) => (n > 0 ? Math.max(n, t * 0.05) : 0))) : toInts(items.map(() => 1));
+}
+// שינוי אחוז אחד: האחרים מתחלקים במה שנשאר, לפי היחס שהיה ביניהם
+export function setPct(list, i, v) {
+  if (list.length < 2) return [100]; const rest = list.filter((_, k) => k !== i), t = sum(rest, (x) => x), part = toInts(rest.map((x) => (t ? x : 1))).map((x) => (x * (100 - v)) / 100), base = part.map(Math.floor); let left = 100 - v - sum(base, (x) => x);
+  for (const [k] of part.map((x, n) => [n, x - Math.floor(x)]).sort((a, b) => b[1] - a[1])) if (left-- > 0) base[k]++; base.splice(i, 0, v); return base;
+}
+export function goalView(f, b, who, today) {
+  const fund = b[fundKey(who)] || 0, live = goalsOf(f, who), raw = live.map((g) => Math.max(0, b['goal:' + g.id] || 0)), t = sum(raw, (x) => x), k = t > fund ? Math.max(0, fund) / t : 1;
+  const items = live.map((g, i) => ({ g, have: r2(raw[i] * k) })), manual = live.length > 0 && live.every((g) => typeof g.pct === 'number') && live.some((g) => g.pct > 0), pct = manual ? toInts(live.map((g) => g.pct)) : suggest(items, today);
+  return { fund, manual, free: r2(Math.max(0, fund - t)), items: items.map((x, i) => ({ ...x, pct: pct[i], full: x.have >= x.g.target - 0.01 })) };
+}
+// מחלק את הכסף שעוד לא שויך. יעד שהתמלא מפנה את החלק שלו לאחרים
+export function allot(f, b, who, today) {
+  const v = goalView(f, b, who, today), out = {}, got = (x) => x.have + (out[x.g.id] || 0); let left = v.free;
+  for (let n = 0; left > 0.01 && n < 60; n++) {
+    const open = v.items.filter((x) => got(x) < x.g.target - 0.01); if (!open.length) break; let p = open.map((x) => x.pct); if (!p.some((x) => x > 0)) p = suggest(open.map((x) => ({ g: x.g, have: got(x) })), today); const t = sum(p, (x) => x), part = left;
+    open.forEach((x, i) => { const give = Math.min((part * p[i]) / t, x.g.target - got(x)); out[x.g.id] = (out[x.g.id] || 0) + give; left -= give; });
   }
-  return got;
+  return Object.fromEntries(Object.entries(out).map(([k, n]) => [k, Math.floor(n * 100 + 1e-6) / 100]).filter(([, n]) => n > 0));
 }
 
 export function average(weeks, n = 8, who = null) {

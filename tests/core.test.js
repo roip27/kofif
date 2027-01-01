@@ -40,7 +40,18 @@ test('קיבוע יתרות לא משנה אותן', () => {
   const before = C.balances(f, tx, weeks), base = C.rollBase(f, tx, weeks, '2027-09-15'); assert.ok(base); f.base = base;
   assert.deepEqual(C.balances(f, tx.filter((t) => t.date >= base.date), weeks), before); assert.deepEqual(C.missingDeposits(f, tx.filter((t) => t.date >= base.date), '2027-09-15'), []); assert.deepEqual(C.openWeeks(f, weeks, '2027-09-15'), []);
 });
-test('יעדים', () => { const g = C.goalShares([{ id: 'x', target: 100, weight: 1 }, { id: 'y', target: 1000, weight: 1 }], 500); assert.ok(Math.abs(g.x - 100) < 0.1 && Math.abs(g.y - 400) < 0.6); });
+test('יעדים: חלוקה חכמה, כסף ששויך נשאר, עודף עובר הלאה', () => {
+  const f = fam(), T = '2027-01-03'; f.goals = [{ id: 'x', name: 'קרוב', target: 1000, due: '2027-03-14' }, { id: 'y', name: 'רחוק', target: 10400 }, { id: 'z', name: 'שלי', target: 300, who: 'b' }];
+  let v = C.goalView(f, { fund: 0 }, null, T); assert.deepEqual(v.items.map((x) => x.pct), [50, 50]); assert.equal(Math.round(C.needOf(f.goals[0], 0, T)), 100); assert.equal(v.manual, false);
+  f.goals[0].due = '2027-02-07'; assert.deepEqual(C.goalView(f, { fund: 0 }, null, T).items.map((x) => x.pct), [67, 33]);
+  f.goals[0].pct = 80; f.goals[1].pct = 20; let b = { fund: 500 }; assert.deepEqual(C.allot(f, b, null, T), { x: 400, y: 100 });
+  b = { fund: 500, 'goal:x': 400, 'goal:y': 100 }; f.goals[0].pct = 0; f.goals[1].pct = 100; v = C.goalView(f, b, null, T); assert.deepEqual(v.items.map((x) => x.have), [400, 100]); // שינוי אחוזים לא מזיז כסף
+  b.fund = 700; assert.deepEqual(C.allot(f, b, null, T), { y: 200 }); f.goals[0].pct = 90; f.goals[1].pct = 10; b.fund = 1500; assert.deepEqual(C.allot(f, b, null, T), { x: 600, y: 400 }); // היעד הקרוב מתמלא והשאר עובר
+  assert.deepEqual(C.allot(f, { 'fund:b': 500 }, 'b', T), { z: 300 }); assert.equal(C.goalView(f, { 'fund:b': 500, 'goal:z': 300 }, 'b', T).free, 200);
+  v = C.goalView(f, { fund: 250, 'goal:x': 400, 'goal:y': 100 }, null, T); assert.deepEqual(v.items.map((x) => x.have), [200, 50]); assert.deepEqual(C.allot(f, { fund: 450, 'goal:x': 400, 'goal:y': 100 }, null, T), {}); // קודם סוגרים חוסר
+  for (const l of [[50, 50], [34, 33, 33], [100, 0, 0], [0, 0]]) for (const n of [0, 35, 100]) { const q = C.setPct(l, 0, n); assert.equal(q.reduce((a, x) => a + x, 0), 100); assert.equal(q[0], n); }
+  assert.deepEqual(C.balances(f, [{ id: '1', kind: 'al', to: 'fund', amount: 5, al: { x: 5 }, date: T }], { [T]: { net: 50, al: { x: 20, y: 30 } } }), { bills: 0, ev: 0, fix: 0, fund: 50, 'goal:x': 25, 'goal:y': 30 });
+});
 test('כפילות', () => {
   const a = out('shared:super', 412, '2027-01-04'); assert.ok(C.findDuplicate(out('person:a', 412, '2027-01-05', { src: 'sms', sig: 's' }), [a])); assert.equal(C.findDuplicate(out('shared:super', 412, '2027-01-04'), [a]), null);
   assert.ok(C.findDuplicate(out('shared:super', 412, '2027-01-04', { by: 'z' }), [a])); assert.equal(C.findDuplicate(out('person:a', 412, '2027-01-09', { src: 'sms' }), [a]), null);
