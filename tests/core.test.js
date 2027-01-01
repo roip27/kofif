@@ -50,6 +50,12 @@ test('משפטים', () => {
   f.bills.push({ id: 'q', group: 'kids', name: 'שיעורים פרטיים', amount: 400, freq: 1, due: '' }); assert.equal(u('שיעורים פרטיים 150')[1], 'bills'); assert.equal(u('משחק שולחן 50')[1], 'shared:kids');
   f.learn.גרביים = { to: 'person:c', cat: 'גרביים' }; assert.equal(P.understand('גרביים 30', f, 'a').to, 'person:c'); assert.equal(P.understand('constructor 5', f, 'a').to, 'person:a');
 });
+test('כמה רכבים', () => {
+  const f = fam(), old = f.bills.filter((b) => b.group === 'car'); f.cars = [{ id: 'm', name: 'מאזדה' }, { id: 't', name: 'טויוטה' }]; old[0].car = 'm'; f.bills.push(...old.map((b) => ({ ...b, id: b.id + 't', car: 't' })));
+  const u = (t) => { const r = P.understand(t, f, 'a'); return [r.cat, r.sure]; };
+  assert.deepEqual(u('טסט טויוטה 1300'), ['אגרת טסט, טויוטה', true]); assert.deepEqual(u('מוסך למאזדה 900'), ['טיפולים, מאזדה', true]); assert.deepEqual(u('ביטוח חובה 1500'), ['ביטוח חובה, מאזדה', false]); assert.deepEqual(u('חשמל 300'), ['חשמל', true]);
+  f.cars = [f.cars[0]]; assert.equal(C.billName(f, old[1]), 'אגרת טסט');
+});
 test('הודעות חיוב', () => {
   const p = (s) => P.parseSms(s, '2027-01-05');
   let r = p('שלום, בכרטיסך המסתיים ב-1234 אושרה עסקה בסך 412.90 ש"ח בבית העסק שופרסל דיל נהריה בתאריך 04/01/2027 בשעה 18:23'); assert.deepEqual([r.amount, r.shop, r.date], [412.9, 'שופרסל דיל נהריה', '2027-01-04']);

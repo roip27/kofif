@@ -58,6 +58,9 @@ const CAR = [
 const STOP = new Set(['קניתי', 'קנינו', 'שילמתי', 'שילמנו', 'הוצאתי', 'הוצאנו', 'עלה', 'עלתה', 'לי', 'לנו', 'של', 'על', 'ב', 'את', 'עם', 'היום', 'אתמול', 'שקל', 'שקלים', 'ש"ח', 'ש״ח', 'שח', 'בשקל', 'עוד', 'גם', 'רק', 'סכום', 'בסך', 'nis', 'ils']);
 export const keyOf = (text) => toks(text).filter((t) => !/\d/.test(t) && !STOP.has(t) && !(t in WORDS)).slice(0, 3).join(' ');
 
+import { billName, carOf } from './core.js';
+// אותו חשבון בכמה רכבים: לפי שם הרכב במשפט. אם הוא לא נאמר, שואלים
+const byCar = (fam, ts, list) => { const named = list.filter((b) => { const c = carOf(fam, b); return c && has(ts, c.name); }), b = named[0] || list[0]; return b && { b, sure: list.length < 2 || named.length === 1 }; };
 // fam: התקציב. me: מזהה האדם שמדווח
 export function understand(text, fam, me, label) {
   const ts = toks(label || text), key = keyOf(label || text), mine = 'person:' + me;
@@ -65,12 +68,12 @@ export function understand(text, fam, me, label) {
   const ok = (to) => (to.startsWith('shared:') ? fam.shared.some((s) => 'shared:' + s.id === to) : to.startsWith('person:') ? fam.people.some((p) => 'person:' + p.id === to) : true);
   const L = key && Object.hasOwn(fam.learn || {}, key) ? fam.learn[key] : null;
   if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
-  for (const [name, list] of CAR) if (any(ts, list)) { const b = fam.bills.find((x) => x.group === 'car' && name.test(x.name)); if (b) return pick('bills', b.name, { billId: b.id }); }
+  for (const [name, list] of CAR) if (any(ts, list)) { const m = byCar(fam, ts, fam.bills.filter((x) => x.group === 'car' && name.test(x.name))); if (m) return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
   const fix = CATS[0]; if (any(ts, fix[2])) return pick('fix', fix[1]);
   // מתנה לילד שלנו היא פינוק של מי שקנה. מתנה לאירוע יורדת מקופת האירועים
   if (has(ts, 'מתנה') && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(mine, 'מתנה לילדים');
   const bill = fam.bills.filter((b) => b.name && (has(ts, b.name) || (b.name.includes(' או ') && b.name.split(' או ').some((n) => has(ts, n))))).sort((a, b) => b.name.length - a.name.length)[0];
-  if (bill) return pick('bills', bill.name, { billId: bill.id });
+  if (bill) { const m = bill.group === 'car' ? byCar(fam, ts, fam.bills.filter((b) => b.group === 'car' && b.name === bill.name)) : { b: bill, sure: true }; return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
   for (const [id, alt, cat, list] of EXTRA) if (any(ts, list)) { const to = ok('shared:' + id) ? 'shared:' + id : alt === 'me' ? mine : ok('shared:' + alt) ? 'shared:' + alt : null; if (to) return pick(to, cat); }
   const line = fam.shared.find((s) => s.name && has(ts, s.name)); if (line) return pick('shared:' + line.id, line.name);
   for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' || (to === 'fun' && !fam.shared.some((s) => s.id === 'fun' && s.amount > 0)) ? mine : to === 'fun' ? 'shared:fun' : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }

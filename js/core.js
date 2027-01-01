@@ -25,6 +25,10 @@ export function monthly(f) {
   return { income: r2(income), bills: r2(bills), sinking: r2(sinking), pots, free: r2(free), week, given, rest: week - given };
 }
 
+// כמה רכבים: לכל חשבון רכב יש שיוך. חשבון בלי שיוך שייך לרכב הראשון
+export const carOf = (f, b) => (b.group === 'car' && f.cars?.length > 1 ? f.cars.find((c) => c.id === b.car) || f.cars[0] : null);
+export const billName = (f, b) => { const c = carOf(f, b); return c ? `${b.name}, ${c.name}` : b.name; };
+
 export const isShared = (to) => to.startsWith('shared:');
 export const isPerson = (to) => to.startsWith('person:');
 export const isWeekly = (to) => isShared(to) || isPerson(to);
@@ -132,7 +136,7 @@ export function newFamily({ name, people, today }) {
       b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('car', 'טיפולים', 12), b('car', 'אגרת טסט', 12), b('car', 'ביטוח חובה', 12), b('car', 'מקיף או צד ג', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
     saving: 0, potM: { ev: 0, fix: 0 },
     shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: 'דלק ותחב״צ', amount: 0 }],
-    goals: [], learn: {}, base: null
+    goals: [], learn: {}, base: null, cars: []
   };
 }
 export const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, '0')).join('');
