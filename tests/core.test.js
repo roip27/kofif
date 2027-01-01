@@ -63,13 +63,13 @@ test('עוזרת בית: שעות, שבוע בלי, שבוע כפול', () => {
 test('דלק ותחבורה ציבורית בנפרד, בלי כפילות', () => {
   const f = { shared: [{ id: 'super', name: 'סופר', amount: 5 }, { id: 'car', name: 'דלק ותחב״צ', amount: 250 }, { id: 'fun', name: 'בילויים', amount: 0 }] }; C.splitTransit(C.splitTransit(f));
   assert.deepEqual(f.shared.map((x) => [x.id, x.name, x.amount]), [['super', 'סופר', 5], ['car', C.FUEL, 250], ['transit', 'תחבורה ציבורית', 0], ['fun', 'בילויים', 0]]);
-  const rows = C.homeRows(f.shared).map((x) => x.id); assert.deepEqual(rows, ['super', 'car', 'transit', 'clean', 'kids', 'health', 'house', 'pets']);
+  const rows = C.homeRows(f.shared).map((x) => x.id); assert.deepEqual(rows, ['super', 'car', 'transit', 'clean', 'kids', 'health', 'pets']);
   const g = { shared: [{ id: 'car', name: 'דלק ותחב״צ', amount: 0 }, { id: 'transit', name: 'תחבורה ציבורית', amount: 60 }] }; C.splitTransit(g); assert.equal(g.shared.length, 2); assert.equal(C.homeRows(g.shared)[0].id, 'transit');
 });
 test('ילדים: צורך מול מותרות', () => {
   const f = fam(); f.people[2].kind = 'child'; f.people[2].name = 'נגה'; const u = (t) => P.understand(t, f, 'a').to;
-  assert.equal(u('צעצוע לנגה 60'), 'person:a'); assert.equal(u('נעליים לנגה 180'), 'shared:super'); f.shared.push({ id: 'kids', name: 'צרכים של הילדים', amount: 50 });
-  assert.equal(u('נעליים לנגה 180'), 'shared:kids'); assert.equal(u('ילקוט 250'), 'shared:kids'); assert.equal(u('לגו 90'), 'person:a'); assert.equal(u('נעליים 300'), 'person:a'); assert.equal(u('מתנה לנגה 100'), 'person:a');
+  assert.equal(u('צעצוע לנגה 60'), 'person:a'); assert.equal(u('נעליים לנגה 180'), 'person:a'); f.shared.push({ id: 'kids', name: 'צרכים של הילדים', amount: 50 });
+  assert.equal(u('בגדים לילדה 180'), 'person:a'); assert.equal(u('ילקוט 250'), 'shared:kids'); assert.equal(u('לגו 90'), 'person:a'); assert.equal(u('איקאה 400'), 'person:a'); assert.equal(u('נעליים 300'), 'person:a'); assert.equal(u('מתנה לנגה 100'), 'person:a');
 });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
