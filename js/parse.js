@@ -54,7 +54,7 @@ const CATS = [
 const EXTRA = [
   ['clean', 'super', 'עוזרת בית', ['עוזרת', 'עוזר בית', 'מנקה', 'ניקיון', 'נקיון']],
   ['transit', 'car', 'תחבורה ציבורית', ['רכבת', 'אוטובוס', 'מונית', 'גט', 'יאנגו', 'רב קו', 'רבקו', 'תחבורה ציבורית', 'חופשי חודשי', 'מטרונית']],
-  ['kids', 'me', 'לילדים', ['צעצוע', 'צעצועים', 'לגו', 'בובה', 'משחק', 'משחקים', 'חיתולים', 'מטרנה', 'ציוד לגן']],
+  ['kids', 'super', 'צרכים של הילדים', ['חיתולים', 'מטרנה', 'ציוד לגן', 'ציוד לבית ספר', 'ציוד לבית הספר', 'ילקוט', 'קלמר', 'מחברות']],
   ['health', 'super', 'בריאות', ['תרופה', 'תרופות', 'בית מרקחת', 'סופר פארם', 'רופא', 'רופאה', 'רופא שיניים', 'משקפיים']],
   ['pets', 'super', 'חיות מחמד', ['וטרינר', 'אוכל לכלב', 'אוכל לחתול', 'אוכל לדגים']],
   ['house', 'super', 'דברים לבית', ['איקאה', 'כלי מיטה', 'מגבות', 'סירים']]
@@ -88,6 +88,9 @@ export function understand(text, fam, me, label) {
   const bill = fam.bills.filter((b) => b.name && (has(ts, b.name) || (b.name.includes(' או ') && b.name.split(' או ').some((n) => has(ts, n))))).sort((a, b) => b.name.length - a.name.length)[0];
   if (bill) { const m = bill.group === 'car' ? byCar(fam, ts, fam.bills.filter((b) => b.group === 'car' && b.name === bill.name)) : { b: bill, sure: true }; return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
   const help = !ok('shared:clean') && any(ts, EXTRA[0][3]) && fam.bills.find((b) => /עוזרת|ני?קיון/.test(b.name)); if (help) return pick('bills', help.name, { billId: help.id });
+  // צעצוע הוא מותרות של מי שקנה. בגדים ונעליים לילד הם צורך של הבית
+  if (any(ts, ['צעצוע', 'צעצועים', 'לגו', 'בובה', 'משחק', 'משחקים'])) return pick(mine, 'צעצועים');
+  if (any(ts, ['בגדים', 'בגד', 'נעליים', 'נעלי', 'חולצה', 'מכנסיים', 'שמלה', 'מעיל']) && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(ok('shared:kids') ? 'shared:kids' : ok('shared:super') ? 'shared:super' : mine, 'בגדים לילדים');
   for (const [id, alt, cat, list] of EXTRA) if (any(ts, list)) { const to = ok('shared:' + id) ? 'shared:' + id : alt === 'me' ? mine : ok('shared:' + alt) ? 'shared:' + alt : null; if (to) return pick(to, cat); }
   const line = fam.shared.find((s) => s.name && has(ts, s.name)); if (line) return pick('shared:' + line.id, line.name);
   for (const [to, cat, list] of CATS.slice(1)) if (any(ts, list)) { const real = to === 'me' || (to === 'fun' && !fam.shared.some((s) => s.id === 'fun' && s.amount > 0)) ? mine : to === 'fun' ? 'shared:fun' : ok(to) ? to : fam.shared[0] ? 'shared:' + fam.shared[0].id : mine; return pick(real, cat); }

@@ -27,11 +27,14 @@ export function monthly(f) {
 
 // כל ההוצאות המשתנות של הבית. מה שעוד אין לו תקציב מופיע ברשימה ונשמר רק כשקובעים לו סכום
 export const FUEL = 'דלק, טעינה וחניה';
-export const HOME = [['super', 'סופר'], ['car', FUEL], ['transit', 'תחבורה ציבורית'], ['clean', 'עוזרת בית', true], ['kids', 'ילדים'], ['health', 'בריאות'], ['house', 'דברים לבית'], ['pets', 'חיות מחמד']];
+export const HOME = [['super', 'סופר', false, 'אוכל וחומרי ניקוי'], ['car', FUEL, false, 'גם כביש 6 וחניון'], ['transit', 'תחבורה ציבורית', false, 'רכבת, אוטובוס, מונית'], ['clean', 'עוזרת בית', true, 'לפי שעות'],
+  ['kids', 'צרכים של הילדים', true, 'נעליים, בגדים, ציוד. לא צעצועים'], ['health', 'בריאות', true, 'תרופות, רופא, משקפיים'], ['house', 'דברים לבית', true, 'מגבות, סירים, כלי מיטה'], ['pets', 'חיות מחמד', false, 'אוכל, וטרינר']];
+export const hint = (id) => HOME.find((x) => x[0] === id)?.[3] || '';
 // משפחות שנפתחו כשדלק ותחבורה ציבורית היו שורה אחת: מפרידים, והתקציב נשאר בדלק
 export function splitTransit(f) {
   const i = f.shared.findIndex((s) => s.id === 'car'); if (i >= 0 && f.shared[i].name === 'דלק ותחב״צ') f.shared[i] = { ...f.shared[i], name: FUEL };
   if (i >= 0 && !f.shared.some((s) => s.id === 'transit')) f.shared.splice(i + 1, 0, { id: 'transit', name: 'תחבורה ציבורית', amount: 0 });
+  const k = f.shared.findIndex((s) => s.id === 'kids' && s.name === 'ילדים'); if (k >= 0) f.shared[k] = { ...f.shared[k], name: 'צרכים של הילדים' };
   return f;
 }
 export const homeRows = (lines) => { const on = (l) => l.amount || l.spent || l.kept, rest = HOME.filter(([id, n]) => !lines.some((l) => l.id === id || l.name.trim() === n)).map(([id, name]) => ({ id, name, amount: 0, spent: 0, kept: 0, budget: 0 })), all = [...lines.filter((l) => l.id !== 'fun' || on(l)), ...rest]; return [...all.filter(on), ...all.filter((l) => !on(l))]; };
