@@ -110,9 +110,9 @@ async function back() {
 }
 export function signIn() {
   if (!auth) return Promise.reject({ code: 'app/offline' });
-  if (GOOGLE_CLIENT && (IOS || standalone())) return leave();
+  if (GOOGLE_CLIENT && (IOS || standalone() || /[?&]signin=tab/.test(location.search))) return leave();
   const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
-  return A.signInWithPopup(auth, p);
+  return A.signInWithPopup(auth, p).catch((e) => { if (GOOGLE_CLIENT && e.code === 'auth/popup-blocked') return leave(); throw e; });
 }
 export const signOut = () => A.signOut(auth);
 
