@@ -123,7 +123,7 @@ function monthPick(b, i) {
   return `<select class="mon ${b.due ? '' : 'none'}" id="f-d${i}" data-c="bills.${i}.due" aria-label="החודש הבא של ${esc(b.name)}"><option value="">מתי הבא?</option>${list.map((d) => `<option value="${d}" ${b.due && ym(b.due) === ym(d) ? 'selected' : ''}>הבא: ${monthName(d)}</option>`).join('')}</select>`;
 }
 const IDEAS = {
-  home: [['ועד בית', 1], ['עוזרת בית', 1], ['מי שתייה', 1], ['גינון', 1], ['אזעקה ומוקד', 1], ['תחזוקת מזגנים', 12], ['הדברה', 12], ['הלוואה', 1]],
+  home: [['ועד בית', 1], ['עוזרת בית', 1], ['פנסיה לעוזרת', 12], ['ביטוח לאומי לעוזרת', 3], ['מי שתייה', 1], ['גינון', 1], ['אזעקה ומוקד', 1], ['תחזוקת מזגנים', 12], ['הדברה', 12], ['הלוואה', 1]],
   car: [['צמיגים', 12], ['כביש 6', 1], ['מנוי חניה', 1], ['ליסינג או הלוואה', 1]],
   media: [['סטרימינג', 1], ['מוזיקה', 1], ['אחסון בענן', 1], ['עיתון', 1]],
   kids: [['מזונות שמשלמים', 1], ['שיעורים פרטיים', 1], ['קייטנות', 12], ['ציוד לבית הספר', 12], ['בייביסיטר', 1], ['הסעות', 1], ['תנועת נוער', 12]],
@@ -157,7 +157,7 @@ function addBill(g) {
   });
 }
 // עוזרת בית: לא תמיד באה ולא תמיד לאותן שעות. מחשבים ממוצע לשבוע, ומה שנשאר מחכה לשבוע הבא
-const isHelp = (b) => /עוזרת|ני?קיון/.test(b.name);
+const isHelp = (b) => /עוזרת|ני?קיון/.test(b.name) && !/פנסי|לאומי|הבראה|פיצוי|ביטוח/.test(b.name); // התשלומים השנתיים שלה נשארים חשבונות
 function cleaner() {
   const old = D.fam.shared.find((s) => s.id === 'clean'), bill = D.fam.bills.find(isHelp);
   dialog(`<h2>עוזרת בית</h2><p class="mut">הערכה מספיקה. את הסכום האמיתי רושמים בכל פעם שהיא באה.</p><div class="grid2"><label><span>כמה לשעה?</span><input name="rate" inputmode="decimal" autocomplete="off" value="${old?.rate || ''}" placeholder="60"></label><label><span>כמה שעות, בערך?</span><input name="hours" inputmode="decimal" autocomplete="off" value="${old?.hours || ''}" placeholder="3"></label></div>${bill ? `<p class="mut">השורה ״${esc(bill.name)}״ תעבור לכאן מהחשבונות הקבועים.</p>` : ''}<p>כל כמה זמן היא באה?</p><div class="row"><button class="btn grow" value="1">כל שבוע</button><button class="btn grow" value="0.5">כל שבועיים</button></div><button class="btn soft" value="0.75">משתנה, לפעמים ככה ולפעמים ככה</button><button class="link" value="no" style="text-align:center">ביטול</button>`, (f, v) => {

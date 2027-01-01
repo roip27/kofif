@@ -53,6 +53,7 @@ try:
     setl('super',1150);setl('car',250)
     for k,v in [('people.0',500),('people.1',500),('people.2',100)]: g.fill(f'[data-c="{k}.amount"]',str(v));g.keyboard.press('Enter');tick()
     a('where');snap('03b-where');g.click('#dlg [value=no]');a('line','clean');g.fill('#dlg [name=rate]','60');g.fill('#dlg [name=hours]','3');snap('03d-clean');g.click('#dlg [value="0.75"]');tick();assert '135 ₪' in g.inner_text('.hlist');snap('03e-split')
+    a('go','budget');a('acc','home');a('addbill','home');g.click('#dlg [value="i:12:פנסיה לעוזרת"]');tick();a('go','split');a('line','clean');g.click('#dlg [value=hours]');tick();g.clock.run_for(50);assert 'תעבור לכאן' not in g.inner_text('#dlg');g.click('#dlg [value="0.75"]');tick();a('go','budget');assert g.locator('input[value="פנסיה לעוזרת"]').count()==1;a('acc','home')
     a('go','quick');g.fill('#qtext','עוזרת 3 שעות');tick();assert '180 ₪' in g.inner_text('#result');snap('03f-quick');g.fill('#qtext','');a('go','budget');a('go','split');setl('clean',0)
     a('line','');g.fill('#dlg [name=name]','ספרים');g.fill('#dlg [name=amount]','20');g.click('#dlg [value=save]');tick();assert 'ספרים' in g.inner_text('.hlist');g.click('.hline:has-text("ספרים")');g.click('#dlg [value=rm]');tick();assert 'ספרים' not in g.inner_text('.hlist')
     snap('03-split');a('go','week');snap('04-week0')

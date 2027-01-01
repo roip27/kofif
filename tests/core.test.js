@@ -115,6 +115,11 @@ test('קופת חשבונות קדימה', () => {
   assert.deepEqual(C.billsAhead(f, 400, '2027-01-15', 12), { need: 1000, when: '2027-01', lowAt: '2027-02' }); assert.equal(C.billsAhead(f, 1400, '2027-01-15', 12).need, 0); assert.equal(C.billsAhead({ ...f, bills: [] }, 0, '2027-01-15').need, 0);
 });
 test('סוג יעד לפי השם', async () => { const V = await import('../js/scenes.js'); for (const [n, k] of [['כיסוי מינוס', 'debt'], ['כיסוי המינוס בבנק', 'debt'], ['החזר הלוואה', 'debt'], ['חופשה ביוון', 'trip'], ['לונדון', 'trip'], ['בת מצווה לנגה', 'pay'], ['יישור שיניים', 'pay'], ['קרן חירום', 'keep'], ['טלסקופ', 'buy'], ['אופניים', 'buy']]) assert.equal(V.kindOf(n), k, n); });
+test('פנסיה לעוזרת היא חשבון שנתי', () => {
+  const f = fam(); f.shared.push({ id: 'clean', name: 'עוזרת בית', amount: 120, rate: 60 }); const u = (t) => { const r = P.understand(t, f, 'a'); return [r.to, r.billId, r.sure]; };
+  assert.deepEqual(u('פנסיה לעוזרת 1500'), ['bills', null, false]); f.bills.push({ id: 'pn', group: 'home', name: 'פנסיה לעוזרת', amount: 1500, freq: 12, due: '' }); assert.deepEqual(u('שילמתי פנסיה לעוזרת 1500'), ['bills', 'pn', true]); assert.deepEqual(u('עוזרת 180'), ['shared:clean', null, true].map((x, i) => (i === 1 ? undefined : x)));
+  f.shared.pop(); assert.notEqual(u('עוזרת 180')[1], 'pn');
+});
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };
   assert.deepEqual(u('מזונות 2500'), ['bills', null, false, 2500]);

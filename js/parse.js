@@ -89,12 +89,14 @@ export function understand(text, fam, me, label) {
   for (const [name, list] of CAR) if (any(ts, list)) { const m = byCar(fam, ts, fam.bills.filter((x) => x.group === 'car' && name.test(x.name))); if (m) return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
   // מזונות: לפי השם במשפט, אחרת של מי שמדווח
   if (has(ts, 'מזונות')) { const all = fam.bills.filter((b) => b.name.includes('מזונות')), named = all.filter((b) => b.who && fam.people.some((p) => p.id === b.who && has(ts, p.name))), own = all.filter((b) => b.who === me), b = named[0] || own[0] || all[0]; return pick('bills', b ? b.name : 'מזונות', { billId: b ? b.id : null, sure: !!b && !has(ts, 'קיבלתי') && !has(ts, 'קיבלנו') && (all.length === 1 || named.length === 1 || (!named.length && own.length === 1)) }); }
+  // פנסיה או ביטוח לאומי לעוזרת: חשבון שנתי, לא השכר השבועי שלה
+  const extra = any(ts, ['עוזרת', 'לעוזרת', 'מנקה']) && ['פנסי', 'לאומי', 'הבראה', 'פיצוי'].find((w) => ts.some((t) => t.includes(w))); if (extra) { const b = fam.bills.find((x) => /עוזרת|מנקה/.test(x.name) && x.name.includes(extra)); return pick('bills', b ? b.name : 'תשלום לעוזרת', { billId: b ? b.id : null, sure: !!b }); }
   const fix = CATS[0]; if (any(ts, fix[2])) return pick('fix', fix[1]);
   // מתנה לילד שלנו היא פינוק של מי שקנה. מתנה לאירוע יורדת מקופת האירועים
   if (has(ts, 'מתנה') && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(mine, 'מתנה לילדים');
   const bill = fam.bills.filter((b) => b.name && (has(ts, b.name) || (b.name.includes(' או ') && b.name.split(' או ').some((n) => has(ts, n))))).sort((a, b) => b.name.length - a.name.length)[0];
   if (bill) { const m = bill.group === 'car' ? byCar(fam, ts, fam.bills.filter((b) => b.group === 'car' && b.name === bill.name)) : { b: bill, sure: true }; return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
-  const help = !ok('shared:clean') && any(ts, EXTRA[0][3]) && fam.bills.find((b) => /עוזרת|ני?קיון/.test(b.name)); if (help) return pick('bills', help.name, { billId: help.id });
+  const help = !ok('shared:clean') && any(ts, EXTRA[0][3]) && fam.bills.find((b) => /עוזרת|ני?קיון/.test(b.name) && !/פנסי|לאומי|הבראה|פיצוי|ביטוח/.test(b.name)); if (help) return pick('bills', help.name, { billId: help.id });
   // צעצוע הוא מותרות של מי שקנה. גם ביגוד, של מבוגר או של ילד
   if (any(ts, ['צעצוע', 'צעצועים', 'לגו', 'בובה', 'משחק', 'משחקים'])) return pick(mine, 'צעצועים');
   if (any(ts, ['בגדים', 'בגד', 'נעליים', 'נעלי', 'חולצה', 'מכנסיים', 'שמלה', 'מעיל']) && any(ts, ['ילד', 'ילדה', 'ילדים', ...fam.people.filter((p) => p.kind === 'child').map((p) => p.name)])) return pick(mine, 'בגדים לילדים');
