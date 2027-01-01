@@ -32,6 +32,10 @@ try:
     g.select_option('[data-c="bills.1.due"]','2027-01-01');tick();assert g.locator('[data-c="bills.1.due"]').is_visible() and g.locator('[data-c="bills.1.due"]').input_value()=='2027-01-01';snap('02-budget')
     a('addbill','home');snap('02h-add');g.click('#dlg [value="i:1:ועד בית"]');tick();assert g.locator('input[value="ועד בית"]').count()==1;a('addbill','home');assert g.locator('#dlg [value="i:1:ועד בית"]').count()==0;g.fill('#dlg [name=name]','בריכה');g.keyboard.press('Enter');tick();assert g.locator('input[value="בריכה"]').count()==1
     a('go','pots');assert 'החודש' in g.inner_text('main');snap('02i-pots');a('go','budget')
+    a('acc','car');assert g.locator('[data-a=carlist]').count()==0 and g.locator('input[value="ביטוח חובה"]').count()==1;snap('02j-car')
+    g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.carKeep=d.fam.bills;d.fam.bills=d.fam.bills.filter(b=>b.group!='car').concat({id:'oc',group:'ins',name:'ביטוח רכב',amount:3600,freq:12,due:'2027-05-10'});localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','budget');a('acc','car');snap('02k-carold');a('carlist')
+    cb=[x for x in g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.bills") if x['group']=='car'];assert [(x['name'],x['amount'],x['due']) for x in cb]==[('ביטוח רכב',3600,'2027-05-10'),('טיפולים',0,''),('אגרת טסט',0,''),('ביטוח חובה',0,'')],cb
+    g.evaluate("()=>{const k='kofif.v1',d=JSON.parse(localStorage[k]);d.fam.bills=d.fam.bills.filter(b=>b.group!='car');localStorage[k]=JSON.stringify(d)}");g.reload();tick();a('go','budget')
     a('acc','sav')
     for k,v in [('saving',3000),('potM.ev',600),('potM.fix',550)]: g.fill(f'[data-c="{k}"]',str(v));g.keyboard.press('Enter');tick()
     a('go','split')

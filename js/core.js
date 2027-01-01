@@ -14,7 +14,7 @@ const sum = (a, f) => a.reduce((t, x) => t + (f(x) || 0), 0);
 
 export const FREQ = { 1: 'חודשי', 2: 'דו־חודשי', 3: 'רבעוני', 6: 'חצי שנתי', 12: 'שנתי' };
 export const nextFreq = (f) => ({ 1: 2, 2: 3, 3: 6, 6: 12, 12: 1 }[f] || 1);
-export const GROUPS = { home: 'הבית', media: 'תקשורת ומנויים', kids: 'הילדים', ins: 'ביטוחים' };
+export const GROUPS = { home: 'הבית', car: 'הרכב', media: 'תקשורת ומנויים', kids: 'הילדים', ins: 'ביטוחים' };
 
 export function monthly(f) {
   const income = sum(f.incomes, (x) => x.amount), bills = sum(f.bills, (b) => b.amount / b.freq);
@@ -129,7 +129,7 @@ export function newFamily({ name, people, today }) {
   return {
     name, start: today, people, incomes: people.filter((p) => p.kind === 'parent').map((p) => ({ id: uid(), who: p.id, name: 'משכורת', amount: 0 })),
     bills: [b('home', 'משכנתא או שכירות'), b('home', 'חשמל', 2), b('home', 'מים', 2), b('home', 'ארנונה', 12), b('home', 'גז', 2), b('media', 'אינטרנט'), b('media', 'טלוויזיה'), b('media', 'נטפליקס'), b('media', 'סלולר'),
-      b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('ins', 'ביטוח רכב', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
+      b('kids', 'גן ובית ספר'), b('kids', 'צהרון'), b('kids', 'חוגים'), b('car', 'טיפולים', 12), b('car', 'אגרת טסט', 12), b('car', 'ביטוח חובה', 12), b('car', 'מקיף או צד ג', 12), b('ins', 'ביטוח בריאות'), b('ins', 'ביטוח חיים')],
     saving: 0, potM: { ev: 0, fix: 0 },
     shared: [{ id: 'super', name: 'סופר', amount: 0 }, { id: 'car', name: 'דלק ותחב״צ', amount: 0 }],
     goals: [], learn: {}, base: null
