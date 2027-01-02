@@ -189,7 +189,7 @@ try:
     g.fill('#qtext','');a('go','budget');g.clock.run_for(6000);g.wait_for_timeout(800);tick();g.wait_for_selector('main');assert 'לאן הולך' in g.inner_text('h1');a('go','family');assert 'קופיף next' in g.inner_text('main'),g.inner_text('main')[-80:]
     g.reload();tick();g.wait_for_selector('main');H=lambda:g.inner_text('h1');back=lambda:(g.evaluate("history.back()"),g.wait_for_timeout(120),tick())
     a('go','week');g.wait_for_timeout(150);tick()
-    h0=H();a('go','pots');a('go','budget');a('go','split');assert 'התקציב השבועי' in H();back();assert 'לאן הולך' in H();back();assert 'הקופות' in H();a('goal','');assert g.locator('#dlg[open]').count();back();assert g.locator('#dlg[open]').count()==0 and 'הקופות' in H();a('gtab',PP[1]);a('go','family');back();assert g.locator(f'[data-a=gtab][data-v="{PP[1]}"]').get_attribute('aria-pressed')=='true'
+    h0=H();a('go','pots');a('go','budget');a('go','split');assert 'התקציב השבועי' in H();back();assert 'לאן הולך' in H();back();assert 'חשבונות ויעדים' in H();a('goal','');assert g.locator('#dlg[open]').count();back();assert g.locator('#dlg[open]').count()==0 and 'חשבונות ויעדים' in H();a('gtab',PP[1]);a('go','family');back();assert g.locator(f'[data-a=gtab][data-v="{PP[1]}"]').get_attribute('aria-pressed')=='true'
     a('go','week');g.wait_for_timeout(150);back()
     assert 'לצאת מקופיף' in g.inner_text('#dlg'),H();snap('12-exit');g.click('#dlg [value=no]');g.wait_for_timeout(120);tick();assert g.locator('#dlg[open]').count()==0;h1=H();a('go','pots');back();assert H()==h1;back();assert 'לצאת מקופיף' in g.inner_text('#dlg');g.click('#dlg [value=no]');g.wait_for_timeout(120);tick();a('go','week')
     for w,h in [(320,640),(1280,800)]:
