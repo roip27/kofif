@@ -171,9 +171,14 @@ export const oddDue = (b, today) => b.freq > 1 && b.amount > 0 && !!b.due && mon
 // כל התשלומים של חשבון, מהישן לחדש. past: תשלומים ישנים שנוספו רק להשוואה, בלי לגעת בקופה
 export function payLog(b, txs) {
   const out = (b.past || []).map((x) => ({ id: x.id, a: x.a, d: x.d, past: true })), seen = new Set();
-  for (const t of txs) if (t.kind === 'out' && t.billId === b.id && t.to === 'bills') { seen.add(t.id); out.push({ id: t.id, a: t.amount, d: t.date }); } else seen.add(t.id);
+  for (const t of txs) if (t.kind === 'out' && t.billId === b.id && t.to === 'bills') { seen.add(t.id); out.push({ id: t.id, a: t.amount, d: t.date, ts: t.ts }); } else seen.add(t.id);
   for (const h of b.hist || []) if (h.d && !seen.has(h.id)) out.push({ id: h.id, a: h.a, d: h.d });
   return out.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+}
+// מה המצב של חשבון עכשיו: late באיחור, now מגיע החודש, paid שולם במחזור הזה, wait עוד לא הגיע, none בלי חודש
+export function billState(b, log, today) {
+  const last = [...log].reverse().find((x) => !x.past) || null, gap = b.due ? monthGap(today, b.due) : null, paid = last && monthGap(last.d, today) < b.freq;
+  return { st: gap !== null && gap < 0 ? 'late' : gap === 0 ? 'now' : paid ? 'paid' : gap === null || oddDue(b, today) ? 'none' : 'wait', last };
 }
 // למה משווים תשלום: לאותה תקופה בשנה שעברה, ואם אין, לתשלום שלפניו
 export function payCompare(log, i) {

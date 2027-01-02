@@ -189,3 +189,9 @@ test('מעקב תשלומים: כל המקורות, והשוואה לשנה שע
   assert.deepEqual(log.map((x) => x.a), [1000, 900, 800, 1200]); assert.deepEqual(C.payCompare(log, 3), { year: true, a: 1000, diff: 200, pct: 20 }); assert.equal(C.payCompare(log, 2).year, false); assert.equal(C.payCompare(log, 0), null);
   assert.deepEqual(C.payStats(log, '2027-02-15'), { year: 2900, n: 3, avg: 967 });
 });
+
+test('מצב חשבון: מחכה, שולם, באיחור', () => {
+  const s = (due, log, freq = 2) => C.billState({ freq, amount: 5, due }, log, '2027-02-10').st, pay = (d) => [{ id: 'a', a: 5, d }];
+  assert.equal(s('2027-02-01', []), 'now'); assert.equal(s('2027-01-01', []), 'late'); assert.equal(s('2027-04-01', pay('2027-02-09')), 'paid'); assert.equal(s('2027-03-01', pay('2027-01-09')), 'paid'); assert.equal(s('2027-03-01', []), 'wait'); assert.equal(s('', []), 'none'); assert.equal(s('2027-09-01', []), 'none');
+  assert.equal(s('2027-02-01', pay('2026-12-09')), 'now'); assert.equal(s('2027-03-01', [{ id: 'p', a: 5, d: '2027-02-01', past: true }]), 'wait'); assert.equal(s('2028-01-01', pay('2027-01-05'), 12), 'paid');
+});
