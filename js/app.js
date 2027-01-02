@@ -101,6 +101,9 @@ function pickLook() {
   $('#dlg').addEventListener('close', () => $('#dlg .looks')?.remove(), { once: true });
   for (const p of document.querySelectorAll('#dlg .peek')) p.firstChild.style.transform = `scale(${p.clientWidth / 374})`;
 }
+// במחשב כותבים הוצאה ישר ב"השבוע". אותו שדה ואותה תוצאה כמו במסך ההוספה
+const wide = matchMedia('(min-width:900px)'); wide.addEventListener?.('change', () => D.ready && render());
+const fastBar = () => (wide.matches && canAdd() ? `<div class="fast"><div class="onbg"><input id="qtext" aria-label="הוצאה מהירה" value="${esc(U.text)}" placeholder="מה קניתם? כותבים ולוחצים Enter. למשל: קפה 16" maxlength="100" autocomplete="off"></div><div id="result">${result()}</div></div>` : '');
 V.week = () => {
   const w = week(), late = C.openWeeks(D.fam, D.weeks, today()), m = C.monthly(D.fam);
   const look0 = toCheck().length + twins().length, notes = [
@@ -116,7 +119,7 @@ V.week = () => {
   ].filter(Boolean), rec = [...w.txs].sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 3);
   return `<div class="stack"><div class="row head"><div class="grow"><h1>השבוע שלנו</h1><p>${short(w.start)} עד ${short(w.end)}</p></div></div>
 ${tightCard()}${notes.slice(0, U.notes ? 99 : 2).join('')}${!U.notes && notes.length > 2 ? `<button class="link" style="text-align:center" data-a="notes">${notes.length === 3 ? 'עוד הודעה אחת' : `עוד ${notes.length - 2} הודעות`}</button>` : ''}
-<div class="wide2 stack wk">${lookOf(w, looks())}
+${fastBar()}<div class="wide2 stack wk">${lookOf(w, looks())}
 ${weekBills()}<div class="card full"><div class="row"><h2 class="grow">הוצאות אחרונות</h2><button class="link" data-a="go" data-v="history">הכול</button></div>${rec.length ? rec.map(txItem).join('') : '<p class="mut">שבוע נקי. לוחצים על הפלוס כדי לרשום.</p>'}</div></div>
 </div>`;
 };
