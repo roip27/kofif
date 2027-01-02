@@ -382,7 +382,7 @@ function payPill(b, ro) {
 }
 const weekBills = () => (parent() && bigBills().length ? `<div class="card full stack"><div class="row"><h2 class="grow">החשבונות</h2><button class="link" data-a="go" data-v="bills">הכול</button></div>${billRows(2)}</div>` : '');
 // ---- תמונת החודש ----
-const tightCard = () => { if (!parent() || !C.monthly(D.fam).income) return ''; const p = plan(1)[0]; if (p.gap <= 5) return ''; const top = [...p.items].sort((a, b) => b.a - a.a)[0];
+const tightCard = () => { if (!parent() || !C.monthly(D.fam).income) return ''; const p = plan(1)[0]; if (p.gap <= 5) return ''; const z = store('kofif.later'); if (z?.m === p.m && C.daysBetween(z.at, today()) < 7 && p.gap <= z.gap + 50) return ''; const top = [...p.items].sort((a, b) => b.a - a.a)[0];
   return `<button class="card sun row" style="width:100%;text-align:start" data-a="go" data-v="month"><span class="grow"><b>ב${monthName(p.d)} חסרים ${nis(Math.ceil(p.gap))} לחשבונות</b><small style="display:block">${top ? `בעיקר ${esc(top.name)}, ${nis(top.a)}. ` : ''}לוחצים ובוחרים מאיפה לשלם</small></span></button>`; };
 const cutCard = (start) => { const c = C.cutOf(D.fam, start); return c ? `<div class="card sky"><b>החודש התקציב האישי קטן ב־${c}%</b><p class="mut">כך בחרתם, כדי לכסות את החשבונות הגדולים. בחודש הבא הוא חוזר לרגיל.</p></div>` : ''; };
 V.month = () => {
@@ -419,7 +419,7 @@ V.tidy = () => {
 <div class="sqopts" role="group" aria-label="מאיפה הכסף">${I.opts.map(([k, e, t, d], n) => `<button class="sqopt" data-a="sqpick" data-v="${k}" aria-pressed="${on === k}"><span class="e" aria-hidden="true">${e}</span><span class="grow"><b>${t}</b><small>${d}</small></span>${n ? '' : '<span class="tag ok">מומלץ</span>'}</button>`).join('')}</div>
 <details class="more" data-sqd ${on === 'own' ? 'open' : ''}><summary>לחלק אחרת</summary><div class="card stack">${sl('free', 'מהכסף הפנוי')}${sl('saving', 'מהחיסכון')}${sl('people', 'מהתקציב האישי')}<p class="mut">מה שלא בוחרים כאן, יוצא מכסף שיש בבנק.</p></div></details>
 <div class="card" style="padding:10px 14px"><h2>מה ישתנה</h2><div id="sqsay">${sqSay(I, v)}</div></div>
-<button class="btn" data-a="sqok">אישור</button><p class="mut" style="text-align:center">קופיף רק רושם. את ההעברה בבנק עושים אתם, ואפשר לבטל בכל רגע.</p></div>`;
+<button class="btn" data-a="sqok">אישור</button><button class="btn soft" data-a="sqlater">לא לשנות כלום כרגע</button><p class="mut" style="text-align:center">קופיף רק רושם. את ההעברה בבנק עושים אתם, ואפשר לבטל בכל רגע.</p></div>`;
 };
 document.addEventListener('input', (e) => { const k = e.target.dataset?.sq; if (!k) return; const I = sqInfo(), v = { ...sqNow(I), [k]: Number(e.target.value) }; if (Number(e.target.value) >= Number(e.target.max) - 50) v[k] = Math.min(I.need, I.cap[k]);
   let over = v.free + v.saving + v.people - I.need; for (const o of ['people', 'saving', 'free']) if (o !== k && over > 0) { const cut = Math.min(v[o], over); v[o] -= cut; over -= cut; }
@@ -622,10 +622,12 @@ function render() {
   else {
     if (U.screen === 'quick' && !canAdd()) U.screen = 'week';
     const cur = PARENT[U.screen] || U.screen;
-    $('#app').innerHTML = `<main class="shell">${V[U.screen]()}</main><nav class="nav" aria-label="ניווט ראשי"><div class="brandbar"><img src="brand/logo.svg" alt="קופיף"></div>${NAV.filter(([s]) => s !== 'quick' || canAdd()).map(([s, t, d]) => `<button class="${s === 'quick' ? 'plus' : ''}" data-a="go" data-v="${s}" ${cur === s ? 'aria-current="page"' : ''} ${t ? '' : 'aria-label="הוצאה חדשה"'}>${ico(d, s === 'quick' ? 26 : 23)}${t}</button>`).join('')}</nav>`;
+    $('#app').innerHTML = `<main class="shell">${U.screen === 'week' ? '' : backBtn()}${V[U.screen]()}</main><nav class="nav" aria-label="ניווט ראשי"><div class="brandbar"><img src="brand/logo.svg" alt="קופיף"></div>${NAV.filter(([s]) => s !== 'quick' || canAdd()).map(([s, t, d]) => `<button class="${s === 'quick' ? 'plus' : ''}" data-a="go" data-v="${s}" ${cur === s ? 'aria-current="page"' : ''} ${t ? '' : 'aria-label="הוצאה חדשה"'}>${ico(d, s === 'quick' ? 26 : 23)}${t}</button>`).join('')}</nav>`;
   }
   const n = id && document.getElementById(id); if (n) { n.focus({ preventScroll: true }); if (val !== undefined && n.value !== val && n.type !== 'checkbox' && dirty === id) n.value = val; if (sel) try { n.setSelectionRange(...sel); } catch { /* שדה בלי סימון */ } }
 }
+// חזרה למסך הקודם. במסך פנימי היא מופיעה תמיד, ובלשוניות הראשיות רק במחשב, כי בטלפון יש כפתור משלו
+const backBtn = () => `<button class="back ${PARENT[U.screen] ? '' : 'wide'}" data-a="back"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>חזרה</button>`;
 let dirty = null, pend = 0;
 // עדכון שמגיע באמצע לחיצה מחכה לסופה, אחרת הכפתור מתחלף מתחת לאצבע והלחיצה הולכת לאיבוד
 let down = 0; const later = () => { cancelAnimationFrame(pend); pend = requestAnimationFrame(() => (Date.now() - down < 1500 ? setTimeout(later, 120) : render())); };
@@ -799,7 +801,8 @@ const A = {
     const a = toNum(f.get('amount')), d = f.get('m'); if (!a) { toast('חסר סכום'); return false; } S.patchFam({ bills: D.fam.bills.map((x) => (x.id === id ? { ...x, past: [...(x.past || []).filter((y) => y.d !== d), { id: C.uid(), a, d }].slice(-40) } : x)) }); toast('נוסף להשוואה');
     if (v === 'more') { const n = (C.toDate(d).getFullYear() - C.toDate(m0).getFullYear()) * 12 + C.toDate(d).getMonth() - C.toDate(m0).getMonth() - b.freq; setTimeout(() => A.oldpay(id, null, Math.max(-36, n)), 0); } }); },
   way: (v) => { const [id, k] = v.split('|'), b = D.fam.bills.find((x) => x.id === id); if ((b.mode === 'due') === (k === 'due')) return; const was = C.monthly(D.fam).week, bills = D.fam.bills.map((x) => (x.id === id ? { ...x, mode: k } : x)), now = C.monthly({ ...D.fam, bills }).week; S.patchFam({ bills }); toast(was === now ? 'נשמר' : `הכסף הפנוי לשבוע ${now > was ? 'יעלה' : 'ירד'} ב־${nis(Math.abs(now - was))}`); render(); },
-  pm: (v) => { U.pm = v; render(); }, sqpick: (k) => { U.sq = { k, v: sqInfo().opts.find((o) => o[0] === k)[4] }; render(); }, sqok: () => sqSave(), unsq: () => { const m = ym(today()), q = { ...D.fam.squeeze }; delete q[m]; S.patchFam({ squeeze: q }); S.delTx('sq-' + m); toast('בוטל'); render(); },
+  pm: (v) => { U.pm = v; render(); }, sqpick: (k) => { U.sq = { k, v: sqInfo().opts.find((o) => o[0] === k)[4] }; render(); }, sqok: () => sqSave(), back: () => { if (history.state?.k === 's' && history.state.n > 1) history.back(); else go(PARENT[U.screen] || 'week'); },
+  sqlater: () => { store('kofif.later', { m: ym(today()), at: today(), gap: plan(1)[0].gap }); U.sq = null; toast('לא שינינו כלום. אזכיר בעוד שבוע'); A.back(); }, unsq: () => { const m = ym(today()), q = { ...D.fam.squeeze }; delete q[m]; S.patchFam({ squeeze: q }); S.delTx('sq-' + m); toast('בוטל'); render(); },
   payany: () => { const list = D.fam.bills.filter((x) => x.freq > 1 && x.amount > 0).sort((x, y) => ((x.due || '9') < (y.due || '9') ? -1 : 1)); dialog(`<h2>איזה חשבון שילמתם?</h2>${list.map((x) => `<button class="btn soft opt" value="${esc(x.id)}">${billIcon(x, 36)}<span class="grow">${esc(C.billName(D.fam, x))}<small style="display:block">${C.FREQ[x.freq]}${x.due && !C.oddDue(x, today()) ? ', הבא: ' + monthName(x.due) : ''}</small></span><b>${nis(x.amount)}</b></button>`).join('')}<button class="link" value="no" style="text-align:center">סגירה</button>`, (f, v) => { setTimeout(() => A.pay(v), 0); }); },
   autodest: (v) => { const i = v.lastIndexOf('|'), id = v.slice(0, i), to = v.slice(i + 1), t = D.txs.find((x) => x.id === id); if (!t) return; if (to === 'home' || to === 'other') { U.autoSect = { ...U.autoSect, [id]: to }; return render(); } U.autoSect = {}; checked(t, to); },
   autook: (id) => { const t = D.txs.find((x) => x.id === id); if (t) checked(t, t.to); },
