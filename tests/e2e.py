@@ -173,6 +173,8 @@ try:
     a('goal','');g.fill('#dlg [name=name]','אופניים');g.fill('#dlg [name=target]','900');g.click('#dlg [value=save]');tick();g.clock.run_for(50);g.click('#dlg [value=no]');assert G()=={'חופשת קיץ':None,'אוזניות':20,'ספרים':80,'אופניים':0},G();g.locator('[data-a=goal]').nth(2).click();g.click('#dlg [value=del]');tick()
     g.evaluate("document.querySelectorAll('details[data-adv]').forEach(d=>d.open=true)");a('gsplit');g.check('#dlg [name=all]');g.click('#dlg [data-p=near]');g.click('#dlg [value=save]');tick();assert '300 ₪ מתוך 300 ₪' in g.inner_text('main') and '300 ₪ מתוך 600 ₪' in g.inner_text('main'),g.inner_text('main')
     snap('15b-own');a('give',P2[1]);g.fill('#dlg [name=amount]','50');g.click('#dlg [value=ok]');tick();a('bought');g.fill('#dlg [name=amount]','100');g.click('#dlg [value=all]');tick();assert 'אוזניות' not in g.inner_text('main')
+    g.clock.run_for(900);g.wait_for_timeout(150)
+    if g.locator('#dlg[open] .party').count(): g.locator('#dlg button').last.click();tick()
     a('goal','');g.fill('#dlg [name=name]','כיסוי מינוס');assert 'כיסוי מינוס או חוב' in g.inner_text('#dlg [name=kind] option >> nth=0');g.fill('#dlg [name=target]','2000');g.click('#dlg [value=save]');tick();g.clock.run_for(50)
     if g.locator('#dlg[open]').count(): g.click('#dlg [value=save]');tick()
     GG=lambda n:[(x['target'],x.get('paid'),x.get('done')) for x in g.evaluate("JSON.parse(localStorage['kofif.v1']).fam.goals") if x['name']==n][0]

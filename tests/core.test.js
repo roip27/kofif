@@ -182,3 +182,10 @@ test('החשבון הבא נספר מהחודש שבו שילמו', () => {
   assert.equal(C.nextDue({ freq: 12, due: '2027-01-01' }, '2027-01-05'), '2028-01-01'); assert.equal(C.nextDue({ freq: 12, due: '2028-01-01' }, '2027-01-05'), '2028-01-01'); assert.equal(C.nextDue({ freq: 12, due: '2027-06-01' }, '2027-05-30'), '2028-06-01');
   assert.equal(C.oddDue(el, '2027-01-02'), true); assert.equal(C.oddDue({ ...el, due: '2027-03-01' }, '2027-01-02'), false); assert.equal(C.oddDue({ freq: 12, amount: 1, due: '2029-01-01' }, '2027-01-02'), true); assert.equal(C.oddDue({ freq: 12, amount: 1, due: '2028-02-01' }, '2026-12-30'), false);
 });
+
+test('מעקב תשלומים: כל המקורות, והשוואה לשנה שעברה', () => {
+  const b = { id: 'e', past: [{ id: 'p1', a: 1000, d: '2026-02-01' }, { id: 'p2', a: 800, d: '2026-12-01' }], hist: [{ id: 't1', a: 5, d: '2027-02-10' }, { id: 't0', a: 900, d: '2026-06-03' }, { id: 'x', a: 7 }] };
+  const log = C.payLog(b, [{ id: 't1', kind: 'out', to: 'bills', billId: 'e', amount: 1200, date: '2027-02-10' }, { id: 'z', kind: 'out', to: 'bills', billId: 'other', amount: 3, date: '2027-02-10' }]);
+  assert.deepEqual(log.map((x) => x.a), [1000, 900, 800, 1200]); assert.deepEqual(C.payCompare(log, 3), { year: true, a: 1000, diff: 200, pct: 20 }); assert.equal(C.payCompare(log, 2).year, false); assert.equal(C.payCompare(log, 0), null);
+  assert.deepEqual(C.payStats(log, '2027-02-15'), { year: 2900, n: 3, avg: 967 });
+});

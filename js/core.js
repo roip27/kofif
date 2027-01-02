@@ -168,6 +168,20 @@ export const nextDue = (b, paid) => addMonths(b.freq >= 12 && b.due && Math.abs(
 // מועד רחוק יותר ממחזור שלם לא יכול להיות נכון
 export const oddDue = (b, today) => b.freq > 1 && b.amount > 0 && !!b.due && monthGap(today, b.due) > b.freq + (b.freq >= 12 ? 2 : 0);
 
+// כל התשלומים של חשבון, מהישן לחדש. past: תשלומים ישנים שנוספו רק להשוואה, בלי לגעת בקופה
+export function payLog(b, txs) {
+  const out = (b.past || []).map((x) => ({ id: x.id, a: x.a, d: x.d, past: true })), seen = new Set();
+  for (const t of txs) if (t.kind === 'out' && t.billId === b.id && t.to === 'bills') { seen.add(t.id); out.push({ id: t.id, a: t.amount, d: t.date }); } else seen.add(t.id);
+  for (const h of b.hist || []) if (h.d && !seen.has(h.id)) out.push({ id: h.id, a: h.a, d: h.d });
+  return out.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
+}
+// למה משווים תשלום: לאותה תקופה בשנה שעברה, ואם אין, לתשלום שלפניו
+export function payCompare(log, i) {
+  const x = log[i], near = log.slice(0, i).map((y) => [Math.abs(monthGap(y.d, x.d) - 12), y]).filter(([g]) => g <= 1).sort((a, b) => a[0] - b[0])[0], prev = log[i - 1], y = near ? near[1] : prev; if (!y) return null;
+  return { year: !!near, a: y.a, diff: r2(x.a - y.a), pct: y.a ? Math.round(((x.a - y.a) / y.a) * 100) : null };
+}
+export const payStats = (log, today) => { const last = log.filter((x) => monthGap(x.d, today) < 12); return { year: r2(sum(last, (x) => x.a)), n: last.length, avg: last.length ? Math.round(sum(last, (x) => x.a) / last.length) : 0 }; };
+
 // ---- תשלומים ומשכורות ----
 // קנייה בתשלומים: כל תשלום הוא הוצאה בתאריך שלו. העיגול נכנס לראשון
 export function installments(t, n) {
