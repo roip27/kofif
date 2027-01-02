@@ -15,7 +15,7 @@ try:
     if g.locator('#dlg[open]').count(): g.click('#dlg [value=no]')
     go('week');assert 'בינואר חסרים' in T(),T();shot(1);go('bills');shot(2);gap0=T();assert 'חסרים' in gap0
     # לא עכשיו: שום דבר לא נרשם, והתזכורת נעלמת לשבוע
-    k0=D();go('tidy');a('sqlater');k1=D();assert k0==k1 and 'חסרים' in T(),T();g.click('[data-a=back]');g.wait_for_timeout(200);tick();assert 'השבוע שלנו' in T() and 'בינואר חסרים' not in T(),T();assert not g.locator('[data-a=back]').count()
+    k0=D();go('tidy');a('sqlater');k1=D();assert k0==k1;assert 'השבוע שלנו' in T() and g.locator('.gapline').count()==1 and g.locator('.gapcard').count()==0,T();g.screenshot(path='/tmp/shots/m20.png',full_page=True);assert g.locator('.dotn').count()==1;assert not g.locator('[data-a=back]').count()
     g.set_viewport_size({'width':1280,'height':800})
     for v in ['budget','pots','family']: go(v);assert g.locator('[data-a=back]').is_visible(),v
     go('pots');go('bills');g.screenshot(path='/tmp/shots/m19.png');g.click('[data-a=back]');g.wait_for_timeout(200);tick();assert 'הקופות שלנו' in T();go('bills');g.click('.bmain >> nth=0');tick();g.click('[data-a=back]');g.wait_for_timeout(200);tick();assert 'נשמר לבאים' in T();g.click('[data-a=back]');g.wait_for_timeout(200);tick();assert 'הקופות שלנו' in T()

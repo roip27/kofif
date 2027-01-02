@@ -14,7 +14,7 @@ const row = (list) => { const gap = Math.min(23, 160 / Math.max(1, list.length))
 export const WHO = ['קוף', 'קופה', 'קופיף', 'קופיפה'], KINDS = ['כובע', 'פרח', 'קוקיות', 'משקפיים', 'אוזניות', 'כתר', 'בנדנה', 'כובע מסיבה', 'קשת', 'משקפי שמש', 'פפיון', 'בלי'], MOVES = ['רגוע', 'מנופף', 'קופץ', 'רוקד', 'מהנהן', 'קורץ'];
 export const FURS = [['חום', '#a8714a'], ['חום בהיר', '#c08a5c'], ['חום כהה', '#7d5236'], ['ג׳ינג׳י', '#d4803f'], ['זהב', '#dba94f'], ['אפור', '#8f979c'], ['שחור', '#55494a'], ['ורוד', '#e39ab8'], ['תכלת', '#79afd1'], ['סגול', '#a48bd0']];
 export const COLS = ['#ff9b85', '#5ccbae', '#b9a2f5', '#f5c451', '#8fc1ff', '#f4a6c6', '#9ad17b', '#ff7f7f', '#4fb3d9', '#e58fe0', '#c9b199', '#8c9eff'];
-const gear = [
+export const gear = [
   (c, d) => `<path d="M37 34 Q40 10 64 10 Q88 10 91 34Z" fill="${c}"/><path d="M34 34 Q64 24 110 36 Q112 41 106 42 Q66 32 36 40Z" fill="${d}"/><circle cx="64" cy="10" r="3.5" fill="${d}"/>`,
   (c, d) => `<g transform="translate(90 24)">${[0, 72, 144, 216, 288].map((a) => `<circle cx="${8 * Math.cos(a * Math.PI / 180)}" cy="${8 * Math.sin(a * Math.PI / 180)}" r="6.5" fill="#ff8fab"/>`).join('')}<circle r="5.500" fill="#ffc93d"/></g><path d="M78 34 q-6 6 -14 4" stroke="${d}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
   (c, d) => [40, 88].map((x) => `<g transform="translate(${x} 20)"><circle cx="${x < 60 ? -7 : 7}" cy="-7" r="9" fill="#8a5a3b"/><path d="M0 0 L-9 -6 V7Z M0 0 L9 -6 V7Z" fill="${c}"/><circle r="3" fill="${d}"/></g>`).join(''),
