@@ -24,9 +24,11 @@ export function alloc(f) {
   const raw = m.income > 0 ? (used / m.income) * 100 : 0, pct = st === 'free' ? Math.min(99, Math.round(raw)) : st === 'over' ? Math.max(101, Math.round(raw)) : 100;
   return { income: m.income, bills: m.bills, save, home, people, used, left, st, pct: m.income > 0 ? pct : 0, week: r2(left / k) };
 }
+// כמה שומרים בכל חודש לחשבון. mode 'due': לא שומרים, משלמים כשמגיע
+export const perMonth = (b) => (b.freq > 1 && b.mode === 'due' ? 0 : b.amount / b.freq);
 export function monthly(f) {
-  const income = sum(f.incomes, (x) => x.amount), bills = sum(f.bills, (b) => b.amount / b.freq);
-  const sinking = sum(f.bills.filter((b) => b.freq > 1), (b) => b.amount / b.freq);
+  const income = sum(f.incomes, (x) => x.amount), bills = sum(f.bills, perMonth);
+  const sinking = sum(f.bills.filter((b) => b.freq > 1), perMonth);
   const pots = f.potM.ev + f.potM.fix, free = income - bills - f.saving - pots;
   const week = Math.floor((free * 12) / 52);
   const given = sum(f.shared, (x) => x.amount) + sum(f.people, (x) => x.amount);
@@ -155,12 +157,20 @@ export function monthPlan(f, txs, have, today, n = 12) {
   const m = monthly(f), a = alloc(f), m0 = today.slice(0, 8) + '01', base = sum(f.bills.filter((b) => b.freq === 1), (b) => b.amount), out = []; let pot = have;
   for (let k = 0; k < n; k++) {
     const d = addMonths(m0, k), ym = d.slice(0, 7), items = []; let extra = 0;
-    for (const t of txs) if (t.kind === 'out' && t.to === 'bills' && t.billId && t.date.slice(0, 7) === ym) { const b = f.bills.find((x) => x.id === t.billId); if (b?.freq === 1) extra += t.eff ?? 0; else items.push({ id: t.id, billId: t.billId, name: b ? billName(f, b) : t.text, a: t.amount, st: t.date > today ? 'set' : 'paid', d: t.date, inst: t.inst || null }); }
+    for (const t of txs) if (t.kind === 'out' && t.to === 'bills' && t.billId && t.date.slice(0, 7) === ym) { const b = f.bills.find((x) => x.id === t.billId); if (b?.freq === 1) extra += t.eff ?? 0; else items.push({ id: t.id, billId: t.billId, name: b ? billName(f, b) : t.text, a: t.amount, st: t.date > today ? 'set' : 'paid', d: t.date, inst: t.inst || null, from: t.from || 'pot', eff: t.eff ?? t.amount }); }
     for (const b of f.bills) if (b.freq > 1 && b.amount > 0 && b.due) for (let at = b.due; at.slice(0, 7) <= ym; at = addMonths(at, b.freq)) if (at.slice(0, 7) === ym || (!k && at === b.due && at.slice(0, 7) < ym)) items.push({ billId: b.id, name: billName(f, b), a: b.amount, st: 'est', d: at, late: at.slice(0, 7) < ym });
-    if (k) pot += m.sinking; pot -= sum(items.filter((x) => x.st !== 'paid'), (x) => x.a);
+    if (k) pot += m.sinking; pot -= sum(items.filter((x) => x.st !== 'paid'), (x) => x.eff ?? x.a);
+    // ההפרשה של חשבון שמגיע החודש הולכת אליו עצמו. מה שנשאר נשמר לחשבונות הבאים
+    const here = new Set(items.map((x) => x.billId)), next = sum(f.bills.filter((b) => b.freq > 1 && !here.has(b.id)), perMonth), cut = sum(items.filter((x) => x.from === 'saving'), (x) => x.a);
     const gap = pot < -0.5 ? r2(-pot) : 0; pot = Math.max(0, pot);
-    out.push({ m: ym, d, items: items.sort((x, y) => (x.d < y.d ? -1 : 1)), big: r2(sum(items, (x) => x.a)), fixed: r2(base + extra), save: a.save, week: r2(a.home + a.people), income: a.income, free: a.left, gap, pot: r2(pot) });
+    out.push({ m: ym, d, items: items.sort((x, y) => (x.d < y.d ? -1 : 1)), big: r2(sum(items, (x) => x.a)), fixed: r2(base + extra), save: a.save, week: r2(a.home + a.people), income: a.income, free: a.left, gap, pot: r2(pot), out: r2(sum(items.filter((x) => x.st === 'paid'), (x) => x.a)), due: r2(sum(items.filter((x) => x.st !== 'paid'), (x) => x.a)), next: r2(next), cut: r2(cut) });
   }
+  return out;
+}
+// כמה כבר נשמר לכל חשבון: לפי החודשים שעברו, ולא יותר ממה שבאמת יש בקופה. מי שמגיע קודם מקבל קודם
+export function savedFor(f, have, today) {
+  let left = Math.max(0, have); const out = {};
+  for (const b of f.bills.filter((x) => x.freq > 1 && x.amount > 0 && x.due && perMonth(x) > 0 && !oddDue(x, today)).sort((x, y) => (x.due < y.due ? -1 : 1))) { const want = Math.min(b.amount, Math.max(0, b.freq - Math.max(0, monthGap(today, b.due))) * perMonth(b)), n = Math.min(want, left); out[b.id] = r2(n); left -= n; }
   return out;
 }
 // כמה שבועות מהחודש עוד לא התחילו, וכמה כסף אישי יש בהם

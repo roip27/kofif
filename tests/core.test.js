@@ -213,3 +213,12 @@ test('אייקון לפי סוג התשלום', () => {
   for (const [t, x] of Object.entries({ 'קניתי בסופר': '🛒', 'שופרסל דיל נהריה': '🛒', 'סופר פארם': '💊', 'חשמל': '⚡', 'ארנונה': '🏛️', 'מים': '💧', 'KSP': '💻', 'K.S.P מחשבים': '💻', 'iHerb LLC': '🌿', 'AMZN Mktp': '📦', 'Amazon.com': '📦', 'ALIEXPRESS.COM': '✈️', 'מכולת': '🏪', 'מסעדה': '🍽️', 'בית קפה': '☕', 'קפה': '☕', 'חנות צעצועים': '🧸', 'מחסני חשמל': '🔌', 'דלק': '⛽', 'משהו אחר': '🛍️', 'ביטוח חובה, מאזדה': '🛡️', 'טיפולים': '🔧', 'בשולחן': '🛍️' })) assert.equal(e(t), x, t);
   assert.equal(e('דוד', 'סופר'), '🛒'); assert.equal(e('1234', '', 'bills', 'חשמל'), '⚡'); assert.equal(e('1234', '', 'bills'), '🧾');
 });
+
+test('יצא בפועל מול נשמר, מקור הכסף, ותשלום כשמגיע', () => {
+  const b = { id: 'i', name: 'ביטוח דירה', freq: 12, amount: 1200, due: '2028-01-01', group: 'ins' }, f = { start: '2027-01-01', incomes: [{ amount: 9000 }], saving: 2000, potM: { ev: 0, fix: 0 }, shared: [], people: [], bills: [b] };
+  const paid = (from) => [{ id: 'dep-2027-01', kind: 'dep', date: '2027-01-01', bills: 100, ev: 0, fix: 0 }, { id: 't', kind: 'out', to: 'bills', billId: 'i', amount: 1200, date: '2027-01-02', from, eff: from === 'pot' ? 1200 : 0 }], have = (x) => C.balances(f, x, {}, '2027-01-02').bills;
+  assert.equal(have(paid('bank')), 100); assert.equal(have(paid('pot')), -1100);
+  const pl = C.monthPlan(f, paid('saving'), 100, '2027-01-02', 13); assert.deepEqual([pl[0].out, pl[0].due, pl[0].next, pl[0].gap, pl[0].cut], [1200, 0, 0, 0, 1200]); assert.deepEqual([pl[1].out, pl[1].due, pl[1].next, pl[1].cut], [0, 0, 100, 0]); assert.deepEqual([pl[12].due, pl[12].next, pl[12].gap], [1200, 0, 0]);
+  assert.equal(C.savedFor(f, 100, '2027-02-03').i, 100); assert.equal(C.savedFor(f, 900, '2027-04-03').i, 300); assert.equal(C.savedFor(f, 50, '2027-04-03').i, 50);
+  const g = { ...f, bills: [{ ...b, mode: 'due' }] }; assert.equal(C.monthly(g).sinking, 0); assert.equal(C.monthly(g).bills, 0); assert.equal(C.monthPlan(g, [], 0, '2027-01-02', 13)[12].gap, 1200); assert.equal(C.monthPlan(g, [], 0, '2027-01-02', 13)[3].next, 0);
+});

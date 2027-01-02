@@ -19,7 +19,7 @@ try:
     # ביטול מחזיר
     a('unsq');assert 'חסרים' in T();assert not [t for t in D()['txs'].values() if t['id'].startswith('sq-')]
     # ארנונה ב־4 תשלומים, וסכום שונה מהמשוער
-    go('bills');g.click('[aria-label="שילמתי ארנונה"]');tick();g.fill('#dlg [name=amount]','11600');g.select_option('#dlg [name=n]','4');assert '2,900' in g.inner_text('#per');g.screenshot(path='/tmp/shots/m6.png');g.click('#dlg [value=ok]');tick()
+    go('bills');g.click('[aria-label="שילמתי ארנונה"]');tick();g.fill('#dlg [name=amount]','11600');g.select_option('#dlg [name=n]','4');assert '2,900' in g.inner_text('#per');assert g.is_checked('#dlg [value=bank]');g.screenshot(path='/tmp/shots/m6.png');g.click('#dlg .from label:has([value=pot])');g.click('#dlg [value=ok]');tick()
     L=lambda:sorted((t['date'],t['amount'],t['eff']) for t in D()['txs'].values() if t.get('inst'));due=lambda n:next(x['due'] for x in D()['fam']['bills'] if x['name']==n)
     assert [x[0] for x in L()]==['2027-01-02','2027-02-02','2027-03-02','2027-04-02'] and {x[1] for x in L()}=={2900} and due('ארנונה')=='2028-01-01';assert 'ירדו 1 מתוך 4' in T() and '400 ₪ פחות מהמתוכנן' in T(),T();shot(7)
     go('pots');go('bills');go('month');assert 'תשלום 1 מתוך 4' in T();g.locator('.mbars button').nth(1).click();tick();assert 'תשלום 2 מתוך 4' in T() and 'משוער' in T();shot(8)
@@ -28,6 +28,12 @@ try:
     assert not L() and [t['amount'] for t in D()['txs'].values() if t.get('billId')]==[11000] and '11,000' in T(),T();a('edit');g.select_option('#dlg [name=n]','3');g.click('#dlg [value=save]');tick();assert len(L())==3
     # מחיקה: הכול חוזר
     a('edit');g.click('#dlg [value=del]');tick();assert 'הכסף חוזר לקופה' in g.inner_text('#dlg');g.click('#dlg [value=yes]');tick();assert not L() and not [t for t in D()['txs'].values() if t.get('billId')] and due('ארנונה')=='2027-01-01' and 'מחכה לתשלום' in T(),T();shot(10)
+    # שולם מהבנק: הקופה לא זזה, ו"יצא בפועל" מראה את כל הסכום
+    pot=lambda:sum(-(x.get('eff',x['amount'])) if x['kind']=='out' else x.get('bills',0) for x in D()['txs'].values() if x['kind']=='dep' or x.get('to')=='bills')
+    p0=pot();go('pots');go('bills');g.click('[aria-label="שילמתי ארנונה"]');tick();g.click('#dlg .from label:has([value=bank])');g.click('#dlg [value=ok]');tick();assert pot()==p0 and 'מכסף שהיה בבנק' in T(),(p0,pot(),T());shot(14)
+    wk=D()['fam']['bills'];g.click('.way >> nth=1');tick();assert next(x for x in D()['fam']['bills'] if x['name']=='ארנונה')['mode']=='due';shot(15);g.click('.way >> nth=0');tick()
+    go('pots');go('bills');go('month');assert 'יצא בפועל' in T() and '12,000 ₪' in T() and 'ועוד צפויים 400 ₪' in T() and 'הכול מכוסה' in T(),T();shot(16);g.locator('.mbars button').nth(2).click();tick();shot(17)
+    go('pots');go('bills');g.click('.bmain:has-text("ארנונה")');tick();a('edit');g.click('#dlg [value=del]');tick();g.click('#dlg [value=yes]');tick()
     # צמצום בשבוע הבא
     go('pots');go('bills');go('month');a('cover2');g.click('#dlg [value=ok]');tick();g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-03T10:00:00+02:00'));g.reload();tick();g.clock.run_for(600)
     if g.locator('#dlg[open]').count(): g.keyboard.press('Escape');tick()
