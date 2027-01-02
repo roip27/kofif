@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { kindOf } from '../js/kinds.js';
 import assert from 'node:assert/strict';
 import * as C from '../js/core.js';
 import * as P from '../js/parse.js';
@@ -194,4 +195,21 @@ test('מצב חשבון: מחכה, שולם, באיחור', () => {
   const s = (due, log, freq = 2) => C.billState({ freq, amount: 5, due }, log, '2027-02-10').st, pay = (d) => [{ id: 'a', a: 5, d }];
   assert.equal(s('2027-02-01', []), 'now'); assert.equal(s('2027-01-01', []), 'late'); assert.equal(s('2027-04-01', pay('2027-02-09')), 'paid'); assert.equal(s('2027-03-01', pay('2027-01-09')), 'paid'); assert.equal(s('2027-03-01', []), 'wait'); assert.equal(s('', []), 'none'); assert.equal(s('2027-09-01', []), 'none');
   assert.equal(s('2027-02-01', pay('2026-12-09')), 'now'); assert.equal(s('2027-03-01', [{ id: 'p', a: 5, d: '2027-02-01', past: true }]), 'wait'); assert.equal(s('2028-01-01', pay('2027-01-05'), 12), 'paid');
+});
+
+test('תמונת החודש: תשלומים, משוער מול בפועל, וחודש חנוק', () => {
+  const f = { start: '2027-01-01', incomes: [{ amount: 30000 }], saving: 10000, potM: { ev: 0, fix: 0 }, shared: [{ id: 's', amount: 1000 }], people: [{ id: 'p', name: 'א', amount: 1000 }], bills: [{ id: 'r', name: 'ארנונה', freq: 12, amount: 12000, due: '2027-01-01', group: 'home' }, { id: 'n', name: 'נט', freq: 1, amount: 100, group: 'media' }] };
+  let pl = C.monthPlan(f, [], 1000, '2027-01-02', 12); assert.equal(pl[0].gap, 11000); assert.equal(pl[0].items[0].st, 'est'); assert.equal(pl[1].gap, 0); assert.equal(pl[11].pot, 11000);
+  const g = { ...f, bills: [{ ...f.bills[0], due: '2028-01-01' }, f.bills[1]] }, t = { id: 'a', kind: 'out', to: 'bills', billId: 'r', amount: 11800, date: '2027-01-02' }, l = C.installments(t, 4).map((x) => ({ ...x, eff: x.amount }));
+  assert.equal(C.balances(g, l, {}, '2027-01-02').bills, -2950); assert.equal(C.balances(g, l, {}, '2027-02-02').bills, -5900);
+  pl = C.monthPlan(g, l, 1000 - 2950, '2027-01-02', 12); assert.deepEqual(pl.slice(0, 5).map((x) => x.gap), [1950, 1950, 1950, 1950, 0]); assert.deepEqual(pl[1].items.map((x) => [x.st, x.inst.i, x.a]), [['set', 2, 2950]]); assert.equal(C.billsAhead(g, -1950, '2027-01-02', 12, l).need, 7800);
+  assert.deepEqual(C.payLog(g.bills[0], l).map((x) => [x.a, x.n]), [[11800, 4]]);
+  const q = { ...f, squeeze: { '2027-01': { pct: 30, from: '2027-01-10' } } }; assert.equal(C.weekView(q, [], {}, '2027-01-10', '2027-01-10').rows[1].budget, 700); assert.equal(C.weekView(q, [], {}, '2027-01-10', '2027-01-10').rows[0].budget, 1000); assert.equal(C.weekView(q, [], {}, '2027-01-03', '2027-01-04').rows[1].budget, 1000); assert.equal(C.weekView(q, [], {}, '2027-02-07', '2027-02-07').rows[1].budget, 1000);
+  assert.deepEqual(C.weeksLeft(f, '2027-01-02'), { n: 5, from: '2027-01-03', people: 5000 });
+});
+
+test('אייקון לפי סוג התשלום', () => {
+  const e = (t, c, to, p) => kindOf(t, c, to, p)[0];
+  for (const [t, x] of Object.entries({ 'קניתי בסופר': '🛒', 'שופרסל דיל נהריה': '🛒', 'סופר פארם': '💊', 'חשמל': '⚡', 'ארנונה': '🏛️', 'מים': '💧', 'KSP': '💻', 'K.S.P מחשבים': '💻', 'iHerb LLC': '🌿', 'AMZN Mktp': '📦', 'Amazon.com': '📦', 'ALIEXPRESS.COM': '✈️', 'מכולת': '🏪', 'מסעדה': '🍽️', 'בית קפה': '☕', 'קפה': '☕', 'חנות צעצועים': '🧸', 'מחסני חשמל': '🔌', 'דלק': '⛽', 'משהו אחר': '🛍️', 'ביטוח חובה, מאזדה': '🛡️', 'טיפולים': '🔧', 'בשולחן': '🛍️' })) assert.equal(e(t), x, t);
+  assert.equal(e('דוד', 'סופר'), '🛒'); assert.equal(e('1234', '', 'bills', 'חשמל'), '⚡'); assert.equal(e('1234', '', 'bills'), '🧾');
 });

@@ -75,7 +75,7 @@ export function weekView(f, txs, weeks, start, today) {
     const spent = r2(sum(mine.filter((t) => groupOf(t.to) === id), (t) => t.amount));
     return { id, name, budget, spent, left: r2(budget - spent), carry: carry[id] || 0 };
   };
-  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount), sum(Object.values(kept), (x) => x)), ...f.people.map((p) => ({ ...row(p.id, p.name, p.amount), give: p.give || 0 }))];
+  const rows = [row('home', 'הבית', sum(f.shared, (x) => x.amount), sum(Object.values(kept), (x) => x)), ...f.people.map((p) => ({ ...row(p.id, p.name, p.amount * (1 - cutOf(f, start) / 100)), give: p.give || 0 }))];
   const lines = f.shared.map((s) => ({ ...s, kept: kept[s.id] || 0, budget: r2(Math.round(s.amount * k) + (kept[s.id] || 0)), spent: r2(sum(mine.filter((t) => t.to === 'shared:' + s.id), (t) => t.amount)) }));
   const daysLeft = today < start ? 7 : today > end ? 0 : 7 - daysBetween(start, today);
   const span = Math.round(7 * k);
@@ -124,10 +124,11 @@ export function missingDeposits(f, txs, today) {
   return out;
 }
 
-export function balances(f, txs, weeks) {
+// till: תשלומים עתידיים של חשבון עוד לא ירדו מהקופה
+export function balances(f, txs, weeks, till = '9999') {
   const b = { bills: 0, ev: 0, fix: 0, fund: 0, ...(f.base || {}) }, from = f.base?.date || '';
   for (const t of txs) {
-    if (t.date < from) continue;
+    if (t.date < from || t.date > till) continue;
     for (const [g, n] of Object.entries(t.al || {})) b['goal:' + g] = (b['goal:' + g] || 0) + n;
     if (t.kind === 'al') continue;
     if (t.kind === 'move') { b[t.from] = (b[t.from] || 0) - t.amount; b[t.to] = (b[t.to] || 0) + t.amount; } else if (t.kind === 'dep') { b.bills += t.bills; b.ev += t.ev; b.fix += t.fix; b.fund += t.fund || 0; }
@@ -147,10 +148,30 @@ export function rollBase(f, txs, weeks, today) {
   return { date: cut, ...balances(f, txs.filter((t) => t.date < cut), Object.fromEntries(Object.entries(weeks).filter(([s]) => s < cut))) };
 }
 
+// תשלומים של חשבון שכבר נרשמו ועוד לא ירדו
+const laterPays = (txs, today) => txs.filter((t) => t.kind === 'out' && t.to === 'bills' && t.date > today);
+// תמונת החודשים: כל מה שיורד בכל חודש, בסכום האמיתי אם כבר דווח ומשוער אם לא. gap: כמה חסר בחודש הזה אחרי מה שנצבר בקופה
+export function monthPlan(f, txs, have, today, n = 12) {
+  const m = monthly(f), a = alloc(f), m0 = today.slice(0, 8) + '01', base = sum(f.bills.filter((b) => b.freq === 1), (b) => b.amount), out = []; let pot = have;
+  for (let k = 0; k < n; k++) {
+    const d = addMonths(m0, k), ym = d.slice(0, 7), items = []; let extra = 0;
+    for (const t of txs) if (t.kind === 'out' && t.to === 'bills' && t.billId && t.date.slice(0, 7) === ym) { const b = f.bills.find((x) => x.id === t.billId); if (b?.freq === 1) extra += t.eff ?? 0; else items.push({ id: t.id, billId: t.billId, name: b ? billName(f, b) : t.text, a: t.amount, st: t.date > today ? 'set' : 'paid', d: t.date, inst: t.inst || null }); }
+    for (const b of f.bills) if (b.freq > 1 && b.amount > 0 && b.due) for (let at = b.due; at.slice(0, 7) <= ym; at = addMonths(at, b.freq)) if (at.slice(0, 7) === ym || (!k && at === b.due && at.slice(0, 7) < ym)) items.push({ billId: b.id, name: billName(f, b), a: b.amount, st: 'est', d: at, late: at.slice(0, 7) < ym });
+    if (k) pot += m.sinking; pot -= sum(items.filter((x) => x.st !== 'paid'), (x) => x.a);
+    const gap = pot < -0.5 ? r2(-pot) : 0; pot = Math.max(0, pot);
+    out.push({ m: ym, d, items: items.sort((x, y) => (x.d < y.d ? -1 : 1)), big: r2(sum(items, (x) => x.a)), fixed: r2(base + extra), save: a.save, week: r2(a.home + a.people), income: a.income, free: a.left, gap, pot: r2(pot) });
+  }
+  return out;
+}
+// כמה שבועות מהחודש עוד לא התחילו, וכמה כסף אישי יש בהם
+export function weeksLeft(f, today) { const out = []; for (let w = addDays(weekOf(today), 7); w.slice(0, 7) <= today.slice(0, 7); w = addDays(w, 7)) out.push(w); return { n: out.length, from: out[0] || null, people: out.length * sum(f.people, (p) => p.amount) }; }
+// חודש חנוק: התקציב האישי קטן בשבועות שנבחרו. הבית לא נוגעים בו
+export const cutOf = (f, start) => { const q = f.squeeze?.[start.slice(0, 7)]; return q?.pct && q.from && start >= q.from ? q.pct : 0; };
+
 // קופת החשבונות קדימה, חודש אחרי חודש, כולל ההפקדות שעוד יגיעו. need: כמה להכניס היום כדי שאף פעם לא יחסר
-export function billsAhead(f, have, today, months = 12) {
+export function billsAhead(f, have, today, months = 12, txs = []) {
   const dep = monthly(f).sinking, list = f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due).map((b) => ({ b, at: b.due < today ? today : b.due })), m0 = today.slice(0, 8) + '01'; let left = have, low = have, when = null, lowAt = null;
-  for (let k = 0; k < months; k++) { const m = addMonths(m0, k).slice(0, 7); if (k) left += dep; for (const x of list) while (x.at.slice(0, 7) <= m) { left -= x.b.amount; x.at = addMonths(x.at, x.b.freq); } if (left < -0.5 && !when) when = m; if (left < low) { low = left; lowAt = m; } }
+  for (let k = 0; k < months; k++) { const m = addMonths(m0, k).slice(0, 7); if (k) left += dep; for (const x of list) while (x.at.slice(0, 7) <= m) { left -= x.b.amount; x.at = addMonths(x.at, x.b.freq); } left -= sum(laterPays(txs, today).filter((t) => t.date.slice(0, 7) === m), (t) => t.eff ?? t.amount); if (left < -0.5 && !when) when = m; if (left < low) { low = left; lowAt = m; } }
   return { need: r2(Math.max(0, -low)), when, lowAt };
 }
 
@@ -171,8 +192,8 @@ export const oddDue = (b, today) => b.freq > 1 && b.amount > 0 && !!b.due && mon
 // כל התשלומים של חשבון, מהישן לחדש. past: תשלומים ישנים שנוספו רק להשוואה, בלי לגעת בקופה
 export function payLog(b, txs) {
   const out = (b.past || []).map((x) => ({ id: x.id, a: x.a, d: x.d, past: true })), seen = new Set();
-  for (const t of txs) if (t.kind === 'out' && t.billId === b.id && t.to === 'bills') { seen.add(t.id); out.push({ id: t.id, a: t.amount, d: t.date, ts: t.ts }); } else seen.add(t.id);
-  for (const h of b.hist || []) if (h.d && !seen.has(h.id)) out.push({ id: h.id, a: h.a, d: h.d });
+  for (const t of txs) if (t.kind === 'out' && t.billId === b.id && t.to === 'bills') { if (t.inst && t.inst.i > 1) continue; seen.add(t.id); out.push({ id: t.id, a: t.inst ? t.inst.total : t.amount, d: t.date, ts: t.ts, ...(t.inst ? { n: t.inst.n } : {}), ...(t.plan ? { plan: t.plan } : {}) }); } else seen.add(t.id);
+  for (const h of b.hist || []) if (h.d && !seen.has(h.id)) out.push({ id: h.id, a: h.a, d: h.d, ...(h.n ? { n: h.n } : {}) });
   return out.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : 0));
 }
 // מה המצב של חשבון עכשיו: late באיחור, now מגיע החודש, paid שולם במחזור הזה, wait עוד לא הגיע, none בלי חודש

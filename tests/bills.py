@@ -26,14 +26,14 @@ try:
     g.locator('[data-a=go][data-v=quick]').first.click();tick();g.fill('#qtext','');tick();g.screenshot(path='/tmp/shots/b7.png')
     g.locator('[data-a=go][data-v=budget]').first.click();tick();g.locator('[data-a=acc][data-v=home]').click();tick();g.screenshot(path='/tmp/shots/b8.png',full_page=True);assert 'שולם 1,850' in g.inner_text('main') and g.locator('[aria-label="שילמתי ארנונה"]').count()==1;g.locator('.pill.ok').first.click();tick();assert 'כל התשלומים' in g.inner_text('main')
     g.locator('[data-a=go][data-v=pots]').first.click();tick();g.screenshot(path='/tmp/shots/b1.png',full_page=True);a('payany');g.click('#dlg [value=no]');tick();g.locator('[data-a=go][data-v=bills]').click();tick();g.screenshot(path='/tmp/shots/b9.png')
-    g.click('.bmain:has-text("חשמל")');tick();pot=g.evaluate("JSON.parse(localStorage['kofif.v1']).txs.length");a('oldpay')
+    g.click('.bmain:has-text("חשמל")');tick();pot=g.evaluate("Object.keys(JSON.parse(localStorage['kofif.v1']).txs).length");a('oldpay')
     for m,n in [('2026-02-01',2100),(None,1600),(None,1250),(None,1980),(None,2240),(None,1500)]:
         if m: g.select_option('#dlg [name=m]',m)
         g.fill('#dlg [name=amount]',str(n))
         if n==2100: g.screenshot(path='/tmp/shots/b10.png');g.click('#dlg [value=ok]');tick();a('oldpay')
         elif n==1500: g.click('#dlg [value=ok]');tick()
         else: g.click('#dlg [value=more]');tick()
-    assert pot==g.evaluate("JSON.parse(localStorage['kofif.v1']).txs.length") and '250 ₪ פחות מהשנה שעברה' in g.inner_text('main'),g.inner_text('main')
+    assert pot==g.evaluate("Object.keys(JSON.parse(localStorage['kofif.v1']).txs).length") and '250 ₪ פחות מהשנה שעברה' in g.inner_text('main'),g.inner_text('main')
     g.screenshot(path='/tmp/shots/b11.png',full_page=True);assert g.evaluate("document.documentElement.scrollWidth")<=360
     g.go_back();g.wait_for_timeout(200);tick();assert 'החשבונות שלנו' in g.inner_text('main');g.screenshot(path='/tmp/shots/b12.png')
     g.locator('[data-a=go][data-v=week]').first.click();tick();g.screenshot(path='/tmp/shots/b14.png',full_page=True)
