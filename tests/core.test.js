@@ -175,3 +175,10 @@ test('הודעות חיוב', () => {
 
 // אותו קובץ נבדק גם ב-Java, בקורא ההודעות שבטלפון (android/test/ParserTest.java)
 test('קורא ההודעות בטלפון ובאתר מסכימים', async () => { const fs = await import('node:fs'); for (const l of fs.readFileSync(new URL('./sms.tsv', import.meta.url), 'utf8').trimEnd().split('\n')) { const [t, want] = l.split('\t'), r = P.parseSms(t, '2027-01-05'); assert.equal(r ? [r.amount, r.shop, r.date, r.refund, r.sig, !r.refund && P.isCharge(t)].join('|') : '-', want, t); } });
+
+test('החשבון הבא נספר מהחודש שבו שילמו', () => {
+  const el = { freq: 2, amount: 900, due: '2027-06-01' };
+  assert.equal(C.nextDue(el, '2027-02-17'), '2027-04-01'); assert.equal(C.nextDue({ ...el, due: '' }, '2027-02-28'), '2027-04-01'); assert.equal(C.nextDue({ ...el, due: '2027-04-01' }, '2027-02-20'), '2027-04-01');
+  assert.equal(C.nextDue({ freq: 12, due: '2027-01-01' }, '2027-01-05'), '2028-01-01'); assert.equal(C.nextDue({ freq: 12, due: '2028-01-01' }, '2027-01-05'), '2028-01-01'); assert.equal(C.nextDue({ freq: 12, due: '2027-06-01' }, '2027-05-30'), '2028-06-01');
+  assert.equal(C.oddDue(el, '2027-01-02'), true); assert.equal(C.oddDue({ ...el, due: '2027-03-01' }, '2027-01-02'), false); assert.equal(C.oddDue({ freq: 12, amount: 1, due: '2029-01-01' }, '2027-01-02'), true); assert.equal(C.oddDue({ freq: 12, amount: 1, due: '2028-02-01' }, '2026-12-30'), false);
+});

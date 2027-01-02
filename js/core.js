@@ -162,6 +162,12 @@ export function upcoming(f, today, days = 45) {
   return f.bills.filter((b) => b.freq > 1 && b.amount > 0 && b.due && b.due <= end).sort((a, b) => (a.due < b.due ? -1 : 1));
 }
 
+// החשבון הבא נספר מהחודש שבו שילמו בפועל. חשבון שנתי ששולם עד חודשיים לפני הזמן או אחריו נשאר בחודש הקבוע שלו
+const monthGap = (a, b) => (toDate(b).getFullYear() - toDate(a).getFullYear()) * 12 + toDate(b).getMonth() - toDate(a).getMonth();
+export const nextDue = (b, paid) => addMonths(b.freq >= 12 && b.due && Math.abs(monthGap(b.due, paid)) <= 2 ? b.due.slice(0, 8) + '01' : paid.slice(0, 8) + '01', b.freq);
+// מועד רחוק יותר ממחזור שלם לא יכול להיות נכון
+export const oddDue = (b, today) => b.freq > 1 && b.amount > 0 && !!b.due && monthGap(today, b.due) > b.freq + (b.freq >= 12 ? 2 : 0);
+
 // ---- תשלומים ומשכורות ----
 // קנייה בתשלומים: כל תשלום הוא הוצאה בתאריך שלו. העיגול נכנס לראשון
 export function installments(t, n) {
