@@ -149,6 +149,9 @@ test('תשלומים: חלוקה, זיהוי במשפט וכפילות', () => {
 test('משכורות: כל אחת ביום שלה', () => { const f = { start: '2027-01-01', incomes: [{ id: 'a', amount: 10, day: '10' }, { id: 'b', amount: 10, day: '1' }, { id: 'c', amount: 10, day: '0' }, { id: 'd', amount: 10 }, { id: 'e', amount: 10, day: '31' }], paid: { b: { '2027-01': 9 } } }, d = (t) => C.payDue(f, t).map((p) => p.x.id + p.at.slice(5));
   assert.deepEqual(d('2027-01-05'), []); assert.deepEqual(d('2027-01-10'), ['a01-10']); assert.deepEqual(d('2027-01-31'), ['a01-10', 'c01-31', 'e01-31']); assert.deepEqual(d('2027-02-28'), ['a01-10', 'c01-31', 'e01-31', 'a02-10', 'b02-01', 'c02-28', 'e02-28']);
   assert.equal(C.lowest({ paid: { a: { '2027-01': 9, '2027-02': 7, '2027-03': 8 } } }, 'a'), 7); assert.equal(C.lowest(f, 'b'), null); });
+test('כל הוצאה יורדת ממי שדיווח, אלא אם נאמר אחרת', () => { const f = { ...fam(), learn: {} }, go = (s) => P.mineFirst(P.understand(s, f, 'a'), 'a', s);
+  let q = go('סופר 412'); assert.deepEqual([q.to, q.hint, q.sure, q.amount], ['person:a', 'shared:super', true, 412]); assert.equal(go('סופר מהבית 412').to, 'shared:super'); assert.equal(go('זברה 30').to, 'person:a'); assert.equal(go('חשמל 400').to, 'bills');
+  f.learn = { [q.key]: { to: 'shared:super' } }; assert.equal(go('סופר 412').to, 'shared:super'); });
 test('גיבוי: רק קובץ שלנו ורק של המשפחה הזו', () => { const ok = { app: 'kofif', v: 1, fam: { people: [{ id: 'a' }], bills: [] }, txs: [], weeks: {} }; assert.equal(C.badBackup(ok, { u: 'a' }), ''); assert.ok(C.badBackup(ok, { u: 'z' })); assert.ok(C.badBackup(null)); assert.ok(C.badBackup({ ...ok, txs: 5 })); });
 test('מזונות', () => {
   const f = fam(); f.people = [{ id: 'a', name: 'רועי', kind: 'parent', amount: 0 }, { id: 'b', name: 'מעיין', kind: 'parent', amount: 0 }]; const [a, b] = f.people, u = (t, me = a.id) => { const r = P.understand(t, f, me); return [r.to, r.billId, r.sure, r.amount]; };

@@ -31,6 +31,15 @@ service cloud.firestore {
           && next().roles.diff(old().roles).affectedKeys().hasOnly([uid()]) && next().roles[uid()] == v.role
           && next().links.diff(old().links).affectedKeys().hasOnly([uid()]) && next().links[uid()] == v.pid;
       }
+      // ילד משנה רק את הקוף שלו, ואת היעדים שלו ושל הבית. כל יעד שהשתנה, נוסף או נמחק נבדק
+      function kidEdit() {
+        let gone = old().goals.removeAll(next().goals); let came = next().goals.removeAll(old().goals); let me = old().links[uid()];
+        function mine(l) { return l.size() <= 6 && own(l, 0) && own(l, 1) && own(l, 2) && own(l, 3) && own(l, 4) && own(l, 5); }
+        function own(l, i) { return l.size() <= i || l[i].get('who', null) == null || l[i].who == me; }
+        return uid() in old().members && old().roles[uid()] == 'child' && next().diff(old()).affectedKeys().hasOnly(['goals', 'av'])
+          && next().goals is list && next().goals.size() <= 60 && mine(gone) && mine(came)
+          && (!('av' in next()) || next().av.diff(old().get('av', {})).affectedKeys().hasOnly([me]));
+      }
       // יציאה מהמשפחה: מסיר רק את עצמו
       function leaving() {
         return uid() in old().members && uid() != old().owner && next().diff(old()).affectedKeys().hasOnly(['members', 'roles', 'links'])
@@ -38,7 +47,7 @@ service cloud.firestore {
           && next().roles.diff(old().roles).affectedKeys().hasOnly([uid()]) && !(uid() in next().roles)
           && next().links.diff(old().links).affectedKeys().hasOnly([uid()]) && !(uid() in next().links);
       }
-      allow update: if signedIn() && (parentEdit() || joinWithInvite() || leaving());
+      allow update: if signedIn() && (parentEdit() || kidEdit() || joinWithInvite() || leaving());
       allow delete: if signedIn() && old().owner == uid();
 
       function famDoc() { return get(/databases/$(database)/documents/families/$(fam)).data; }

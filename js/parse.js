@@ -32,6 +32,11 @@ export function amountOf(text, needMoney) {
   return all.length ? num(all[all.length - 1][1]) : wordsToNumber(t);
 }
 
+// כל הוצאה יורדת מהתקציב של מי שדיווח, אלא אם נאמר אחרת: סימון, שם, "מהבית", בחירה שנזכרה או חשבון קבוע. hint: לאן זה נראה שייך, להצעה בלבד
+export function mineFirst(q, me, text = '') {
+  if (q.learned || q.to === 'bills' || q.to.startsWith('person:') || (q.to.startsWith('shared:') && /(?:^|\s)(?:מהבית|של הבית|מתקציב הבית|תקציב הבית|בשביל הבית)(?=\s|$|[,.])/.test(text))) return q;
+  return { ...q, hint: q.to, to: 'person:' + me, billId: null, sure: true };
+}
 // "ב-10 תשלומים": כמה, והמשפט בלי זה, כדי שהמספר לא ייחשב למחיר
 export function payments(text) {
   const m = String(text || '').match(/(?:^|\s)ב?-?\s?(\d{1,2}|[א-ת]+(?: עשרה?)?)\s+תשלומים(?=\s|$|[,.])/); if (!m) return { n: 1, text };
@@ -91,7 +96,7 @@ export function understand(text, fam, me, label) {
   const pick = (to, cat, more) => ({ amount: cost(to), hours: h, to, cat, key, sure: true, ...more });
   const ok = (to) => (to.startsWith('shared:') ? fam.shared.some((s) => 'shared:' + s.id === to) : to.startsWith('person:') ? fam.people.some((p) => 'person:' + p.id === to) : true);
   const L = key && Object.hasOwn(fam.learn || {}, key) ? fam.learn[key] : null;
-  if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
+  if (L) { const to = L.to === 'me' ? mine : L.to; if (ok(to)) return pick(to, L.cat || key, { learned: true, billId: fam.bills.some((b) => b.id === L.billId) ? L.billId : null }); }
   for (const [name, list] of CAR) if (any(ts, list)) { const m = byCar(fam, ts, fam.bills.filter((x) => x.group === 'car' && name.test(x.name))); if (m) return pick('bills', billName(fam, m.b), { billId: m.b.id, sure: m.sure }); }
   // מזונות: לפי השם במשפט, אחרת של מי שמדווח
   if (has(ts, 'מזונות')) { const all = fam.bills.filter((b) => b.name.includes('מזונות')), named = all.filter((b) => b.who && fam.people.some((p) => p.id === b.who && has(ts, p.name))), own = all.filter((b) => b.who === me), b = named[0] || own[0] || all[0]; return pick('bills', b ? b.name : 'מזונות', { billId: b ? b.id : null, sure: !!b && !has(ts, 'קיבלתי') && !has(ts, 'קיבלנו') && (all.length === 1 || named.length === 1 || (!named.length && own.length === 1)) }); }

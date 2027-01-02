@@ -17,6 +17,24 @@ box = lambda u: {'fields': {'uid': S(u), 'pid': S('p'), 'at': {'integerValue': '
 D = f'families/{FAM}/drops'
 def want(code, r, name):
     print('ok ' if r[0] == code else 'BAD', name, r[0]); assert r[0] == code, (name, r)
+# ילד: רק היעדים שלו ושל הבית, ורק הקוף שלו
+arr = lambda l: {'arrayValue': {'values': l}}; mp = lambda d: {'mapValue': {'fields': d}}
+goal = lambda i, who, t=100: mp({'id': S(i), 'who': S(who) if who else {'nullValue': None}, 'target': {'integerValue': str(t)}})
+KF = 'famkids12345'; base = {**fam['fields'], 'links': mp({'mom': S('p1'), 'kid': S('p2')}), 'people': arr([mp({'id': S('p1')}), mp({'id': S('p2')})]), 'goals': arr([goal('h', None), goal('m', 'p1'), goal('k', 'p2')]), 'bills': arr([])}
+def kid(name, code, keys=('goals',), who='kid', **ch):
+    assert req('PATCH', f'families/{KF}', {'fields': base}, 'owner')[0] == 200
+    want(code, req('PATCH', f'families/{KF}?' + '&'.join('updateMask.fieldPaths=' + k for k in keys), {'fields': ch}, tok(who)), name)
+kid('a child edits their goal', 200, goals=arr([goal('h', None), goal('m', 'p1'), goal('k', 'p2', 250)]))
+kid('a child edits the home goal', 200, goals=arr([goal('h', None, 9), goal('m', 'p1'), goal('k', 'p2')]))
+kid('a child adds and deletes their own', 200, goals=arr([goal('h', None), goal('m', 'p1'), goal('n', 'p2')]))
+kid('not a parent goal', 403, goals=arr([goal('h', None), goal('m', 'p1', 5), goal('k', 'p2')]))
+kid('not deleting a parent goal', 403, goals=arr([goal('h', None), goal('k', 'p2')]))
+kid('not giving a goal to a parent', 403, goals=arr([goal('h', None), goal('m', 'p1'), goal('k', 'p1')]))
+kid('not the bills', 403, ('bills',), bills=arr([goal('x', None)]))
+kid('their monkey', 200, ('av',), av=mp({'p2': mp({'t': {'integerValue': '3'}})}))
+kid('not another monkey', 403, ('av',), av=mp({'p1': mp({'t': {'integerValue': '3'}})}))
+kid('a stranger cannot', 403, who='zed', goals=arr([goal('h', None)]))
+kid('a parent still can', 200, who='mom', goals=arr([goal('h', None), goal('m', 'p1', 7)]))
 x = lambda **k: {'fields': {'amount': {'doubleValue': 54.9}, 'shop': S('ארומה'), 'date': S('2027-01-05'), 'sig': S('abc'), **k}}
 want(403, req('POST', f'{D}/{K}/in?documentId=a-1', x()), 'no box yet')
 want(403, req('POST', f'{D}?documentId={K}', box('kid'), tok('kid')), 'a child cannot open a box')
