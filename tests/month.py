@@ -13,9 +13,10 @@ try:
     g.goto('http://localhost:8767/');tick();g.fill('#fname','בדיקה');g.fill('#p0','אבא');a('addsetup');g.fill('#p1','אמא');a('create')
     g.evaluate("""()=>{const d=JSON.parse(localStorage['kofif.v1']),f=d.fam;f.start='2027-01-01';f.incomes[0].amount=30000;f.saving=10000;f.people[0].amount=700;f.people[1].amount=1200;f.shared[0].amount=1140;const B=(n,x)=>Object.assign(f.bills.find(b=>b.name==n),x);B('חשמל',{amount:2000,due:'2027-02-01'});B('מים',{amount:400,due:'2027-01-01'});B('ארנונה',{amount:12000,due:'2027-01-01'});B('טיפולים',{amount:2000,due:'2027-06-01'});B('מקיף או צד ג',{amount:5000,due:'2027-06-01'});B('חוגים',{amount:1300});d.txs={};localStorage['kofif.v1']=JSON.stringify(d)}""");g.reload();tick();g.clock.run_for(500);g.reload();tick()
     if g.locator('#dlg[open]').count(): g.click('#dlg [value=no]')
-    go('week');assert 'ינואר חנוק' in T(),T();shot(1);go('month');shot(2);gap0=T();assert 'חסרים' in gap0
-    a('cover2');g.screenshot(path='/tmp/shots/m3.png');g.click('#dlg [data-s=bank]');assert g.input_value('#dlg [name=saving]')=='';g.click('#dlg [data-s=auto]');g.fill('#dlg [name=saving]','4974');g.fill('#dlg [name=people]','1900');g.screenshot(path='/tmp/shots/m4.png');g.click('#dlg [value=ok]');tick()
-    assert 'הכול מכוסה' in T() and 'כך סידרתם' in T(),T();shot(5);q=D()['fam']['squeeze']['2027-01'];assert q['people']==1900 and q['pct']==20 and q['from']=='2027-01-03',q
+    go('week');assert 'בינואר חסרים' in T(),T();shot(1);go('month');shot(2);gap0=T();assert 'חסרים' in gap0
+    go('tidy');assert '6,874' in T() and 'מומלץ' in T(),T();shot(3);g.click('.sqopt:has-text("בבנק")');tick();assert 'יוצא מכסף שבבנק' in T();shot(4)
+    g.click('.more summary');g.evaluate("()=>{const s=(k,v)=>{const e=document.querySelector(`[data-sq=${k}]`);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('free',2743);s('people',1900);s('saving',9999)}");assert '20% פחות' not in T();g.evaluate("()=>{const e=document.querySelector('[data-sq=people]');e.value=1900;e.dispatchEvent(new Event('input',{bubbles:true}))}");g.screenshot(path='/tmp/shots/m18.png',full_page=True);assert '20% פחות' in T(),T();a('sqok')
+    assert 'הכול מכוסה' in T() and 'מאיפה הכסף' in T(),T();shot(5);q=D()['fam']['squeeze']['2027-01'];assert q['people']==1900 and q['pct']==20 and q['from']=='2027-01-03',q
     # ביטול מחזיר
     a('unsq');assert 'חסרים' in T();assert not [t for t in D()['txs'].values() if t['id'].startswith('sq-')]
     # ארנונה ב־4 תשלומים, וסכום שונה מהמשוער
@@ -35,7 +36,7 @@ try:
     go('pots');go('bills');go('month');assert 'יצא בפועל' in T() and '12,000 ₪' in T() and 'ועוד צפויים 400 ₪' in T() and 'הכול מכוסה' in T(),T();shot(16);g.locator('.mbars button').nth(2).click();tick();shot(17)
     go('pots');go('bills');g.click('.bmain:has-text("ארנונה")');tick();a('edit');g.click('#dlg [value=del]');tick();g.click('#dlg [value=yes]');tick()
     # צמצום בשבוע הבא
-    go('pots');go('bills');go('month');a('cover2');g.click('#dlg [value=ok]');tick();g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-03T10:00:00+02:00'));g.reload();tick();g.clock.run_for(600)
+    go('pots');go('bills');go('month');go('tidy');a('sqok');g.clock.set_system_time(datetime.datetime.fromisoformat('2027-01-03T10:00:00+02:00'));g.reload();tick();g.clock.run_for(600)
     if g.locator('#dlg[open]').count(): g.keyboard.press('Escape');tick()
     g.evaluate("""()=>{const d=JSON.parse(localStorage["kofif.v1"]),me=d.fam.people[0].id;[["שופרסל נהריה",312],["KSP",249],["iHerb",180],["AMAZON MKTP",95],["AliExpress",41],["ארומה",18],["מסעדה",210],["חנות צעצועים",75],["מחסני חשמל",390],["מכולת",33]].forEach(([n,a],i)=>{d.txs["k"+i]={id:"k"+i,kind:"out",to:"person:"+me,amount:a,date:"2027-01-03",text:n,cat:n,by:"local",ts:1e12+i,src:"text"}});localStorage["kofif.v1"]=JSON.stringify(d)}""");g.reload();tick();g.clock.run_for(600)
     if g.locator('#dlg[open]').count(): g.keyboard.press('Escape');tick()
